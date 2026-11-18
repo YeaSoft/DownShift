@@ -1,0 +1,110 @@
+# project-y — Implementation Plan & Milestones (v1)
+
+> **Working Name:** `project-y`
+> **Stack:** Tauri v2 (Rust backend + TypeScript/React frontend)
+> **Reference Spec:** [technical-specification.md](./technical-specification.md)
+
+---
+
+## Milestone 1: Project Scaffolding & Binary Management
+**Goal:** Bootable cross-platform Tauri v2 app with working Settings and `yt-dlp` / `ffmpeg` binary resolution.
+
+### Tasks
+1. Initialize Tauri v2 project (`src-tauri/` Rust backend + React/TypeScript frontend).
+2. Set up app data directory layout (`bin/`, `presets.json`, `queue` persistence).
+3. Implement `BinaryManager` in Rust:
+   * Resolve managed vs. external paths for `yt-dlp` and `ffmpeg`.
+   * Run `--version` / `-version` checks.
+   * Implement managed `yt-dlp` downloader & in-app updater (GitHub Releases API) + `ffmpeg` setup/detection.
+4. Build **Settings Window / Modal** UI:
+   * Binary mode toggles (Managed vs. External path picker + Verify button).
+   * `yt-dlp` Update button with version display.
+   * Default output directory picker & Theme selector (System/Light/Dark).
+5. Set up GitHub Actions CI matrix (`macos-latest`, `windows-latest`, `ubuntu-latest`) to run `cargo test`, frontend type-checks/tests, and verify Tauri compilation across all three OSes.
+
+### Verification
+* **Local (macOS):** App launches via `cargo tauri dev`, managed `yt-dlp` downloads, reports version, and updates cleanly; switching to an external binary path works; unit tests for cross-platform binary/path resolution pass.
+* **CI (macOS / Windows / Linux):** GitHub Actions matrix compiles and passes all backend/frontend tests on all three platforms.
+
+---
+
+## Milestone 2: URL Analysis & Streams / Summary Tab
+**Goal:** Open a URL, inspect it via `yt-dlp -j`, and select video + multi-audio streams.
+
+### Tasks
+1. Implement `Analyzer` in Rust:
+   * Spawn `yt-dlp -j --no-playlist <url>` (applying configured cookies/proxy if set).
+   * Parse JSON into structured `MediaInfo` (metadata, categorized formats, subtitles, chapters).
+   * Implement OS-safe filename sanitization from video title.
+2. Build **Main Window** shell:
+   * Top toolbar with **Open Source** button (opening the URL input modal with clipboard paste helper + loading/error state) and empty-state welcome/drop panel.
+   * Drag-and-drop handler for `http(s)://` URLs (`text/uri-list` / `text/plain`) on the Main Window.
+   * State reset on new URL analysis (resetting source metadata, streams, subtitles, and filename while preserving general settings).
+   * **Source Header** (thumbnail, title, duration, uploader).
+   * **Streams / Summary** tab:
+     * Destination folder & filename inputs.
+     * Stream table with checkboxes supporting combined streams OR video + **multiple audio tracks** (`--audio-multistreams`).
+3. Implement `CommandBuilder` (initial version for formats & output path).
+
+### Verification
+* Analyzing a single video URL (e.g. YouTube or `arte.de` multi-audio documentary) populates the Source Header and stream table accurately.
+* Selecting 1 video + 2 audio streams generates the expected `-f <v>+<a1>+<a2> --audio-multistreams` arguments.
+
+---
+
+## Milestone 3: Configuration Tabs & Live Command Preview
+**Goal:** Complete all HandBrake-style configuration tabs and deterministic CLI command generation.
+
+### Tasks
+1. Expand `JobConfig` data model and `CommandBuilder` in Rust to cover:
+   * **Format / Post-Processing:** Merge container (`mp4`/`mkv`/`webm`), audio-only extraction (`-x`), remux/recode.
+   * **Subtitles:** "Select All Subtitles" (`--all-subs`), include auto-generated (`--write-auto-subs`), per-language checkboxes (`--sub-langs`), embed vs. external files.
+   * **Metadata & Extras:** Embed metadata, thumbnail, chapters, SponsorBlock mark/remove categories.
+   * **Network & Auth:** Cookies from browser/file, proxy, rate limit, concurrent fragments (`-N`).
+   * **Advanced:** Custom extra CLI flags (safe arg splitting) + **Live Command Preview** with Copy button.
+2. Build the corresponding 5 frontend tabs and bind them to `JobConfig` state.
+3. Add unit tests for `CommandBuilder` covering multi-audio, all-subs, audio-only, SponsorBlock, and custom flags.
+
+### Verification
+* Changing options in any tab immediately updates the **Live Command Preview** in the Advanced tab.
+* All `CommandBuilder` unit tests pass.
+
+---
+
+## Milestone 4: Queue Engine, Persistence & Queue Window
+**Goal:** Sequential, persistent job queue with live progress, command-line inspection, and activity logs.
+
+### Tasks
+1. Implement `QueueManager` in Rust:
+   * Persistent storage (`queue.json` or SQLite) loaded on startup (resetting interrupted `Running` jobs to `Pending`).
+   * Sequential execution loop (1 job at a time) using `tokio::process`.
+   * Structured progress parsing via `--newline --progress-template` emitting Tauri events (`progress`, `phase`, `log_line`, `job_status`).
+   * Clean job cancellation (`Stop`) and queue pause/resume.
+2. Wire Main Window toolbar buttons (**Start**, **Stop**, **Add to Queue**, **Queue**) and bottom status bar.
+3. Build dedicated **Queue Window** (Tauri multi-window):
+   * Job list with status, progress %, speed, ETA, phase.
+   * Controls: Reorder (Up/Down), Remove, Retry failed, Clear completed, Pause/Resume, Reveal in Finder/Explorer.
+   * **Command Line Inspector** panel/modal for each queued job (`resolved_args`).
+   * **Activity Log** viewer streaming raw `yt-dlp` output per job.
+
+### Verification
+* Adding multiple jobs, restarting the app, and resuming preserves the queue.
+* Running a multi-audio + subtitle job downloads, merges via `ffmpeg`, updates progress/ETA/phase in real time, and completes cleanly.
+* Stopping a running job terminates `yt-dlp`/`ffmpeg` and marks the job `cancelled`.
+
+---
+
+## Milestone 5: Presets & Polish
+**Goal:** HandBrake-style Presets system, UX polish, and cross-platform packaging.
+
+### Tasks
+1. Implement `PresetStore` in Rust (`presets.json` persistence) with future-ready `stream_rules` schema placeholder.
+2. Add built-in default presets (*Best Quality*, *MP4 Compatible*, *Audio Only MP3*, *Multi-Audio MKV*).
+3. Build Preset selector + Save/Update/Delete Preset UI in the Main Window top bar.
+4. End-to-end testing across macOS, Windows, and Linux (paths, process termination, binary updates, dark/light themes).
+5. Configure Tauri bundler for release artifacts (`.dmg`/`.app`, `.msi`/`.exe`, `.AppImage`/`.deb`).
+
+### Verification
+* Saving and applying a custom preset restores all tab settings accurately.
+* **Local (macOS):** Release `.dmg`/`.app` build launches and completes an end-to-end download.
+* **CI & Manual (Windows / Linux):** CI produces `.msi`/`.exe` and `.AppImage`/`.deb` artifacts cleanly, with manual smoke-testing on target OSes/VMs.
