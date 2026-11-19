@@ -1,8 +1,6 @@
-# project-y
+# DownShift
 
 A cross-platform desktop GUI wrapper for [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) inspired by [HandBrake](https://handbrake.fr), built with **Tauri v2** (Rust backend + TypeScript/React frontend).
-
-> **Note:** `project-y` is a working name until the final project name is chosen.
 
 ## Features (v1)
 

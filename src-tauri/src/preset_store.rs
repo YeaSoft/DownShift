@@ -328,7 +328,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        AppPaths::from_base(std::env::temp_dir().join(format!("project-y-{tag}-{nonce}")))
+        AppPaths::from_base(std::env::temp_dir().join(format!("downshift-{tag}-{nonce}")))
     }
 
     #[test]

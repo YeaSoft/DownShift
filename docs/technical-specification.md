@@ -1,18 +1,18 @@
-# project-y — Technical Specification (v1)
+# DownShift — Technical Specification (v1)
 
 > **Status:** Draft v1.0  
-> **Working Name:** `project-y` (placeholder until final project name is chosen)  
+> **Application Name:** `DownShift` (`com.yeasoft.downshift`)  
 > **Target Platforms:** Cross-platform (macOS, Windows, Linux)
 
 ---
 
 ## 1. Overview
 
-`project-y` is a cross-platform desktop GUI wrapper for [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) inspired by [HandBrake](https://handbrake.fr). It provides an inspect → configure → queue/execute workflow for downloading single-video media URLs with full control over stream selection (including multiple audio tracks), subtitles, post-processing, and job queuing.
+`DownShift` is a cross-platform desktop GUI wrapper for [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) inspired by [HandBrake](https://handbrake.fr). It provides an inspect → configure → queue/execute workflow for downloading single-video media URLs with full control over stream selection (including multiple audio tracks), subtitles, post-processing, and job queuing.
 
 ### 1.1 Core Workflow
 1. User clicks **Open URL** in the top toolbar (opening the **Open URL** dialog), clicks **Paste URL** (when a valid `http(s)://` URL is in the clipboard), or **drags and drops** a URL onto the Main Window.
-2. `project-y` invokes `yt-dlp -j --no-playlist <url>` to extract structured JSON metadata.
+2. `DownShift` invokes `yt-dlp -j --no-playlist <url>` to extract structured JSON metadata.
 3. On analysis completion, source-specific UI state (Source Header, streams, subtitles, destination filename) is reset to the new URL's values, while the active **Preset** and general/network settings remain applied.
 4. The UI displays the **Source Header** (title, thumbnail, duration, uploader, upload date) and populates the **Streams / Summary** tab and **Subtitles** tab.
 5. User selects desired streams (combined, or video + one or more audio tracks), destination folder/filename, and options across the configuration tabs (or switches **Presets**).
@@ -58,13 +58,13 @@
 
 ## 3. Binary & Dependency Management
 
-`project-y` depends on `yt-dlp` and `ffmpeg` (and optionally a JS runtime if required by specific `yt-dlp` extractors).
+`DownShift` depends on `yt-dlp` and `ffmpeg` (and optionally a JS runtime if required by specific `yt-dlp` extractors).
 
 ### 3.1 Modes
 Configurable per binary (`yt-dlp` and `ffmpeg`) in **Settings**:
 1. **Managed (Default):**
    * Stored in the OS-standard app data directory (e.g., `app_data_dir/bin/`).
-   * On first launch (or if missing), `project-y` downloads or extracts the platform-appropriate release binary.
+   * On first launch (or if missing), `DownShift` downloads or extracts the platform-appropriate release binary.
    * **Update Button:** Checks the latest `yt-dlp` release (e.g., GitHub Releases API) and updates the managed binary in-place when no job is running, displaying current vs. latest version.
 2. **External (Custom Path):**
    * User specifies a path to an existing `yt-dlp` or `ffmpeg` executable (or resolves from `PATH`).
@@ -148,7 +148,7 @@ A pure, deterministic Rust module (`command_builder.rs`) translates a `JobConfig
 * **Output Path (`-o`):**
   * Built from `output_dir` + sanitized `filename` + `.%(ext)s` (so `yt-dlp` appends the final merged/extracted extension cleanly).
 * **Progress Parsing:**
-  * Always pass `--newline` and `--progress-template` (structured prefix like `download:[project-y] %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.status)s`) so the Rust runner can reliably parse `%`, speed, ETA, and phase without fragile regexes, while still forwarding raw stdout/stderr lines to the Activity Log.
+  * Always pass `--newline` and `--progress-template` (structured prefix like `download:[downshift] %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.status)s`) so the Rust runner can reliably parse `%`, speed, ETA, and phase without fragile regexes, while still forwarding raw stdout/stderr lines to the Activity Log.
 
 ---
 

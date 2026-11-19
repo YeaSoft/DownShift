@@ -210,7 +210,7 @@ pub async fn get_combined_statuses(
 
 fn build_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .user_agent("project-y/0.1.0")
+        .user_agent("DownShift/0.1.0")
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {e}"))
 }

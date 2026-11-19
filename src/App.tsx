@@ -482,7 +482,7 @@ export function App() {
       {!media ? (
         <main className="main-content">
           <div className="welcome-card">
-            <h1>project-y</h1>
+            <h1>DownShift</h1>
             <p className="subtitle">
               Click <strong>Open URL</strong> or drag and drop a media URL here to
               inspect streams.

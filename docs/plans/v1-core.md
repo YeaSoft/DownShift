@@ -1,6 +1,6 @@
-# project-y — Implementation Plan & Milestones (v1 Core)
+# DownShift — Implementation Plan & Milestones (v1 Core)
 
-> **Working Name:** `project-y`  
+> **Application Name:** `DownShift` (`com.yeasoft.downshift`)  
 > **Stack:** Tauri v2 (Rust backend + TypeScript/React frontend)  
 > **Reference Spec:** [technical-specification.md](../technical-specification.md)
 

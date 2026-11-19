@@ -1,10 +1,10 @@
-# AGENTS.md — project-y
+# AGENTS.md — DownShift
 
-This file provides guidance for AI coding agents working in the `project-y` repository.
+This file provides guidance for AI coding agents working in the `DownShift` repository.
 
 ## Project Overview
 
-`project-y` (working name) is a cross-platform desktop GUI wrapper for [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) inspired by [HandBrake](https://handbrake.fr).
+`DownShift` is a cross-platform desktop GUI wrapper for [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) inspired by [HandBrake](https://handbrake.fr).
 - **Stack:** Tauri v2 (Rust backend + TypeScript/React frontend).
 - **Key Docs:**
   - [docs/technical-specification.md](docs/technical-specification.md) — Living specification of architecture, data models, UI tabs, and `yt-dlp` integration.

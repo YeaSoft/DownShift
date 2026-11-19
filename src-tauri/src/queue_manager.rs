@@ -23,7 +23,7 @@ const MAX_LOG_LINES_PER_JOB: usize = 2000;
 const ETA_UPDATE_INTERVAL: Duration = Duration::from_millis(1000);
 const PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(250);
 const PROGRESS_TEMPLATE: &str =
-    "download:[project-y] %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.status)s";
+    "download:[downshift] %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.status)s";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -85,9 +85,9 @@ pub struct JobLogEvent {
     pub line: String,
 }
 
-/// Parses a `[project-y] <pct>|<speed>|<eta>|<status>` progress line.
+/// Parses a `[downshift] <pct>|<speed>|<eta>|<status>` progress line.
 pub fn parse_progress_line(line: &str) -> Option<ProgressUpdate> {
-    let payload = line.trim().strip_prefix("[project-y]")?.trim();
+    let payload = line.trim().strip_prefix("[downshift]")?.trim();
     let mut parts = payload.splitn(4, '|');
     let pct_raw = parts.next()?.trim().trim_end_matches('%').trim();
     let speed_raw = parts.next()?.trim();
@@ -789,14 +789,14 @@ mod tests {
 
     #[test]
     fn parses_progress_template_lines() {
-        let line = "[project-y]  45.2%| 2.34MiB/s|00:12|downloading";
+        let line = "[downshift]  45.2%| 2.34MiB/s|00:12|downloading";
         let parsed = parse_progress_line(line).expect("should parse progress line");
         assert!((parsed.percent - 45.2).abs() < 0.01);
         assert_eq!(parsed.speed.as_deref(), Some("2.34MiB/s"));
         assert_eq!(parsed.eta.as_deref(), Some("00:12"));
         assert_eq!(parsed.status.as_deref(), Some("downloading"));
 
-        let na_line = "[project-y] 100.0%|NA|NA|finished";
+        let na_line = "[downshift] 100.0%|NA|NA|finished";
         let parsed_na = parse_progress_line(na_line).expect("should parse NA fields");
         assert!((parsed_na.percent - 100.0).abs() < 0.01);
         assert_eq!(parsed_na.speed, None);

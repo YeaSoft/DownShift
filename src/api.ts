@@ -174,7 +174,7 @@ export async function importUserPresets(importPath: string): Promise<Preset[]> {
   return invoke<Preset[]>("import_user_presets", { importPath });
 }
 
-export async function pickSaveJsonFile(defaultName = "project-y-presets.json"): Promise<string | null> {
+export async function pickSaveJsonFile(defaultName = "downshift-presets.json"): Promise<string | null> {
   const result = await save({
     defaultPath: defaultName,
     filters: [{ name: "JSON Presets", extensions: ["json"] }],
