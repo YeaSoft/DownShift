@@ -103,6 +103,7 @@ export interface JobConfig {
   sub_langs: string[];
   sub_embed: boolean;
   sub_format: string;
+  sub_convert: string;
 
   // Metadata & Extras
   embed_metadata: boolean;
@@ -147,6 +148,7 @@ export function createDefaultJobConfig(outputDir = ""): JobConfig {
     sub_langs: [],
     sub_embed: true,
     sub_format: "srt",
+    sub_convert: "",
     embed_metadata: true,
     embed_thumbnail: false,
     embed_chapters: true,
@@ -160,4 +162,49 @@ export function createDefaultJobConfig(outputDir = ""): JobConfig {
     concurrent_fragments: null,
     extra_args: "",
   };
+}
+
+export type JobStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface QueueJob {
+  id: string;
+  created_at: string;
+  url: string;
+  title: string;
+  thumbnail_url: string | null;
+  output_path: string;
+  final_file_path: string | null;
+  config: JobConfig;
+  resolved_args: string[];
+  resolved_command: string;
+  status: JobStatus;
+  progress_percent: number;
+  speed: string | null;
+  eta: string | null;
+  phase: string | null;
+  error_message: string | null;
+  logs: string[];
+}
+
+export interface QueueSnapshot {
+  jobs: QueueJob[];
+  paused: boolean;
+}
+
+export interface JobProgressEvent {
+  id: string;
+  progress_percent: number;
+  speed: string | null;
+  eta: string | null;
+  phase: string | null;
+}
+
+export interface JobLogEvent {
+  id: string;
+  line: string;
 }

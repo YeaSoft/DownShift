@@ -11,7 +11,7 @@
 | **Milestone 1:** Project Scaffolding & Binary Management | ✅ Done | 2026-11-19 | Local macOS build & tests passed; CI workflow added (runs on push). |
 | **Milestone 2:** URL Analysis & Streams / Summary Tab | ✅ Done | 2026-11-19 | `Analyzer`, `CommandBuilder`, Open Source modal, URL drag-and-drop, and multi-audio Streams tab verified. |
 | **Milestone 3:** Configuration Tabs & Live Command Preview | ✅ Done | 2026-11-19 | All 6 tabs, expanded `JobConfig` & `CommandBuilder`, shell-safe extra args, and Live Command Preview verified. |
-| **Milestone 4:** Queue Engine, Persistence & Queue Window | ⏳ Pending | — | |
+| **Milestone 4:** Queue Engine, Persistence & Queue Window | ✅ Done | 2026-11-19 | Sequential `QueueManager`, `queue.json` persistence, HandBrake-style idle/edit/clear-all, and multi-window Queue UI. |
 | **Milestone 5:** Presets & Polish | ⏳ Pending | — | |
 
 ---
@@ -91,22 +91,26 @@
 **Goal:** Sequential, persistent job queue with live progress, command-line inspection, and activity logs.
 
 ### Tasks
-- [ ] Implement `QueueManager` in Rust:
-  - [ ] Persistent storage (`queue.json` or SQLite) loaded on startup (resetting interrupted `Running` jobs to `Pending`).
-  - [ ] Sequential execution loop (1 job at a time) using `tokio::process`.
-  - [ ] Structured progress parsing via `--newline --progress-template` emitting Tauri events (`progress`, `phase`, `log_line`, `job_status`).
-  - [ ] Clean job cancellation (`Stop`) and queue pause/resume.
-- [ ] Wire Main Window toolbar buttons (**Start**, **Stop**, **Add to Queue**, **Queue**) and bottom status bar.
-- [ ] Build dedicated **Queue Window** (Tauri multi-window):
-  - [ ] Job list with status, progress %, speed, ETA, phase.
-  - [ ] Controls: Reorder (Up/Down), Remove, Retry failed, Clear completed, Pause/Resume, Reveal in Finder/Explorer.
-  - [ ] **Command Line Inspector** panel/modal for each queued job (`resolved_args`).
-  - [ ] **Activity Log** viewer streaming raw `yt-dlp` output per job.
+- [x] Implement `QueueManager` in Rust:
+  - [x] Persistent storage (`queue.json` or SQLite) loaded on startup (resetting interrupted `Running` jobs to `Pending`).
+  - [x] Sequential execution loop (1 job at a time) using `tokio::process`.
+  - [x] Structured progress parsing via `--newline --progress-template` emitting Tauri events (`progress`, `phase`, `log_line`, `job_status`).
+  - [x] Clean job cancellation (`Stop`) and queue pause/resume.
+- [x] Wire Main Window toolbar buttons (**Start**, **Stop**, **Add to Queue**, **Queue**) and bottom status bar.
+- [x] Build dedicated **Queue Window** (Tauri multi-window):
+  - [x] Job list with status, progress %, speed, ETA, phase.
+  - [x] Controls: Reorder (Up/Down), Remove, Retry failed, Clear completed, Pause/Resume, Reveal in Finder/Explorer.
+  - [x] **Command Line Inspector** panel/modal for each queued job (`resolved_args`).
+  - [x] **Activity Log** viewer streaming raw `yt-dlp` output per job.
+- [x] **HandBrake-style Queue Refinements:**
+  - [x] Queue defaults to **NOT RUNNING** (`paused: true`) on startup and automatically returns to **NOT RUNNING** once all pending jobs finish.
+  - [x] **Edit** button on non-running queue items: restores the job's `JobConfig` into the Main Window (focusing Main Window) and removes the item from the queue.
+  - [x] **Clear All** button in Queue Window to remove all non-running jobs.
 
 ### Verification
-- [ ] Adding multiple jobs, restarting the app, and resuming preserves the queue.
-- [ ] Running a multi-audio + subtitle job downloads, merges via `ffmpeg`, updates progress/ETA/phase in real time, and completes cleanly.
-- [ ] Stopping a running job terminates `yt-dlp`/`ffmpeg` and marks the job `cancelled`.
+- [x] Queue persistence (`queue.json` roundtrip & `Running` → `Pending` startup reset), progress template parsing, and phase/filepath detection pass unit tests.
+- [ ] Queue stays idle when adding jobs until **Start** is clicked, returns to idle when all jobs finish, and **Edit** / **Clear All** work as specified.
+- [ ] Interactive GUI smoke test (`npm run tauri dev`): verify multi-audio + subtitle download, live progress/ETA/phase, restart persistence, and `Stop` cancellation.
 
 ---
 

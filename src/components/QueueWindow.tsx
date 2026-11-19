@@ -1,0 +1,449 @@
+import { useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Copy,
+  FolderOpen,
+  GripVertical,
+  Pause,
+  Pencil,
+  Play,
+  RotateCcw,
+  Square,
+  Trash2,
+} from "lucide-react";
+import {
+  clearAllJobs,
+  clearCompletedJobs,
+  editQueueJob,
+  getQueueSnapshot,
+  getSettings,
+  moveQueueJob,
+  pauseQueue,
+  removeQueueJob,
+  reorderQueueJob,
+  retryQueueJob,
+  revealInFileManager,
+  startQueue,
+  stopCurrentJob,
+} from "../api";
+import type {
+  JobLogEvent,
+  JobProgressEvent,
+  QueueJob,
+  QueueSnapshot,
+} from "../types";
+import { applyTheme } from "../utils/theme";
+
+type DetailTab = "command" | "logs";
+
+export function QueueWindow() {
+  const [snapshot, setSnapshot] = useState<QueueSnapshot>({
+    jobs: [],
+    paused: false,
+  });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<DetailTab>("command");
+  const [copied, setCopied] = useState(false);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const draggedIdRef = useRef<string | null>(null);
+  const dragOverIdRef = useRef<string | null>(null);
+  const logEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!draggedId) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      setDragPos({ x: e.clientX, y: e.clientY });
+      const el = document
+        .elementFromPoint(e.clientX, e.clientY)
+        ?.closest<HTMLElement>("[data-queue-job-id]");
+      const targetId = el?.dataset.queueJobId ?? null;
+      const targetPending = el?.dataset.queuePending === "true";
+
+      if (targetId && targetPending) {
+        dragOverIdRef.current = targetId;
+        setDragOverId(targetId);
+      } else {
+        dragOverIdRef.current = null;
+        setDragOverId(null);
+      }
+    };
+
+    const handlePointerUp = () => {
+      const source = draggedIdRef.current;
+      const target = dragOverIdRef.current;
+      draggedIdRef.current = null;
+      dragOverIdRef.current = null;
+      setDraggedId(null);
+      setDragOverId(null);
+      setDragPos(null);
+
+      if (source && target && source !== target) {
+        void reorderQueueJob(source, target);
+      }
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    };
+  }, [draggedId]);
+
+  useEffect(() => {
+    getSettings()
+      .then((s) => applyTheme(s.theme))
+      .catch(() => {});
+
+    getQueueSnapshot()
+      .then((snap) => {
+        setSnapshot(snap);
+        if (snap.jobs.length > 0) {
+          setSelectedId((prev) => prev ?? snap.jobs[0].id);
+        }
+      })
+      .catch(() => {});
+
+    const unlistenUpdated = listen<QueueSnapshot>("queue:updated", (ev) => {
+      setSnapshot(ev.payload);
+      setSelectedId((prev) => {
+        if (prev && ev.payload.jobs.some((j) => j.id === prev)) return prev;
+        return ev.payload.jobs[0]?.id ?? null;
+      });
+    });
+
+    const unlistenProgress = listen<JobProgressEvent>(
+      "queue:job-progress",
+      (ev) => {
+        setSnapshot((prev) => ({
+          ...prev,
+          jobs: prev.jobs.map((j) =>
+            j.id === ev.payload.id
+              ? {
+                  ...j,
+                  progress_percent: ev.payload.progress_percent,
+                  speed: ev.payload.speed,
+                  eta: ev.payload.eta,
+                  phase: ev.payload.phase,
+                }
+              : j
+          ),
+        }));
+      }
+    );
+
+    const unlistenLog = listen<JobLogEvent>("queue:job-log", (ev) => {
+      setSnapshot((prev) => ({
+        ...prev,
+        jobs: prev.jobs.map((j) =>
+          j.id === ev.payload.id
+            ? { ...j, logs: [...j.logs.slice(-1999), ev.payload.line] }
+            : j
+        ),
+      }));
+    });
+
+    return () => {
+      void unlistenUpdated.then((u) => u());
+      void unlistenProgress.then((u) => u());
+      void unlistenLog.then((u) => u());
+    };
+  }, []);
+
+  const selectedJob: QueueJob | null =
+    snapshot.jobs.find((j) => j.id === selectedId) ?? snapshot.jobs[0] ?? null;
+  const draggedJob: QueueJob | null = draggedId
+    ? snapshot.jobs.find((j) => j.id === draggedId) ?? null
+    : null;
+
+  useEffect(() => {
+    if (detailTab === "logs") {
+      logEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [detailTab, selectedJob?.logs.length]);
+
+  const hasRunning = snapshot.jobs.some((j) => j.status === "running");
+
+  const handleCopyCommand = async (cmd: string) => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Ignore
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="toolbar">
+        <div className="toolbar-group">
+          {snapshot.paused ? (
+            <button
+              className="toolbar-btn toolbar-btn-primary"
+              disabled={!snapshot.jobs.some((j) => j.status === "pending")}
+              onClick={() => void startQueue()}
+            >
+              <Play size={16} />
+              <span>Start Queue</span>
+            </button>
+          ) : (
+            <button className="toolbar-btn" onClick={() => void pauseQueue()}>
+              <Pause size={16} />
+              <span>Pause Queue</span>
+            </button>
+          )}
+
+          <button
+            className="toolbar-btn"
+            disabled={!hasRunning}
+            onClick={() => void stopCurrentJob()}
+          >
+            <Square size={16} />
+            <span>Stop</span>
+          </button>
+
+          <span className={`badge ${snapshot.paused ? "badge-muted" : "badge-ok"}`}>
+            {snapshot.paused ? "Not Running" : "Running"}
+          </span>
+        </div>
+
+        <div className="toolbar-group">
+          <button
+            className="toolbar-btn"
+            onClick={() => void clearCompletedJobs()}
+            disabled={
+              !snapshot.jobs.some((j) =>
+                ["completed", "failed", "cancelled"].includes(j.status)
+              )
+            }
+          >
+            <Trash2 size={16} />
+            <span>Clear Finished</span>
+          </button>
+
+          <button
+            className="toolbar-btn"
+            onClick={() => void clearAllJobs()}
+            disabled={!snapshot.jobs.some((j) => j.status !== "running")}
+          >
+            <Trash2 size={16} />
+            <span>Clear All</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="queue-layout">
+        <div className="queue-list-pane">
+          {snapshot.jobs.length === 0 ? (
+            <div className="empty-table">
+              Queue is empty. Add a job from the main window.
+            </div>
+          ) : (
+            snapshot.jobs.map((job) => {
+              const isSelected = selectedJob?.id === job.id;
+              const isPending = job.status === "pending";
+              const isDragging = draggedId === job.id;
+              const isDragTarget = dragOverId === job.id && draggedId !== job.id;
+              return (
+                <div
+                  key={job.id}
+                  data-queue-job-id={job.id}
+                  data-queue-pending={isPending ? "true" : "false"}
+                  className={`queue-item queue-item-row ${isSelected ? "selected" : ""} ${
+                    isDragging ? "dragging" : ""
+                  } ${isDragTarget ? "drag-target" : ""}`}
+                  onClick={() => setSelectedId(job.id)}
+                >
+                  <div
+                    className={`queue-grip ${isPending ? "draggable" : "disabled"}`}
+                    title={isPending ? "Drag to reorder" : "Only pending items can be reordered"}
+                    onPointerDown={(e) => {
+                      if (!isPending || e.button !== 0) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      draggedIdRef.current = job.id;
+                      dragOverIdRef.current = job.id;
+                      setDraggedId(job.id);
+                      setDragOverId(job.id);
+                      setDragPos({ x: e.clientX, y: e.clientY });
+                    }}
+                  >
+                    <GripVertical size={16} />
+                  </div>
+
+                  <div className="queue-item-body">
+                    <div className="queue-item-top">
+                      <strong className="queue-item-title" title={job.title}>
+                        {job.title}
+                      </strong>
+                      <span className={`badge status-badge-${job.status}`}>
+                        {job.status}
+                      </span>
+                    </div>
+
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${job.progress_percent}%` }}
+                      />
+                    </div>
+
+                    <div className="queue-item-meta">
+                      <span>
+                        {job.phase ?? job.status} • {job.progress_percent.toFixed(1)}%
+                        {job.speed ? ` • ${job.speed}` : ""}
+                        {job.eta ? ` • ETA ${job.eta}` : ""}
+                      </span>
+
+                      <div
+                        className="queue-item-actions"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {job.status === "pending" && (
+                          <>
+                            <button
+                              className="icon-btn"
+                              title="Move Up"
+                              onClick={() => void moveQueueJob(job.id, -1)}
+                            >
+                              <ArrowUp size={14} />
+                            </button>
+                            <button
+                              className="icon-btn"
+                              title="Move Down"
+                              onClick={() => void moveQueueJob(job.id, 1)}
+                            >
+                              <ArrowDown size={14} />
+                            </button>
+                          </>
+                        )}
+
+                        {(job.status === "failed" || job.status === "cancelled") && (
+                          <button
+                            className="icon-btn"
+                            title="Retry"
+                            onClick={() => void retryQueueJob(job.id)}
+                          >
+                            <RotateCcw size={14} />
+                          </button>
+                        )}
+
+                        {job.status === "completed" && (
+                          <button
+                            className="icon-btn"
+                            title="Reveal in Finder / Explorer"
+                            onClick={() =>
+                              void revealInFileManager(
+                                job.final_file_path ?? job.output_path
+                              )
+                            }
+                          >
+                            <FolderOpen size={14} />
+                          </button>
+                        )}
+
+                        {job.status !== "running" && (
+                          <>
+                            <button
+                              className="icon-btn"
+                              title="Edit in Main Window"
+                              onClick={() => void editQueueJob(job.id)}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              className="icon-btn"
+                              title="Remove"
+                              onClick={() => void removeQueueJob(job.id)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {job.error_message && (
+                      <div className="queue-item-error">{job.error_message}</div>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="queue-detail-pane">
+          <div className="tabs-bar">
+            <button
+              className={`tab-btn ${detailTab === "command" ? "active" : ""}`}
+              onClick={() => setDetailTab("command")}
+            >
+              Command Line
+            </button>
+            <button
+              className={`tab-btn ${detailTab === "logs" ? "active" : ""}`}
+              onClick={() => setDetailTab("logs")}
+            >
+              Activity Log ({selectedJob?.logs.length ?? 0})
+            </button>
+          </div>
+
+          <div className="queue-detail-body">
+            {!selectedJob ? (
+              <p className="hint-text">Select a job to inspect its command and logs.</p>
+            ) : detailTab === "command" ? (
+              <div className="tab-grid">
+                <div className="section-header">
+                  <strong>Resolved yt-dlp Command</strong>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => void handleCopyCommand(selectedJob.resolved_command)}
+                  >
+                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                </div>
+                <pre className="command-preview-box">
+                  {selectedJob.resolved_command}
+                </pre>
+              </div>
+            ) : (
+              <pre className="activity-log-box">
+                {selectedJob.logs.length === 0
+                  ? "No log output yet."
+                  : selectedJob.logs.join("\n")}
+                <div ref={logEndRef} />
+              </pre>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {draggedJob && dragPos && (
+        <div
+          className="queue-drag-ghost"
+          style={{
+            left: dragPos.x + 14,
+            top: dragPos.y - 18,
+          }}
+        >
+          <GripVertical size={15} />
+          <strong className="queue-drag-ghost-title">{draggedJob.title}</strong>
+          <span className={`badge status-badge-${draggedJob.status}`}>
+            {draggedJob.status}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

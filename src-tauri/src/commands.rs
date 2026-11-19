@@ -4,16 +4,17 @@ use crate::binary_manager::{
     self, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
 };
 use crate::command_builder::{self, JobConfig};
+use crate::queue_manager::{QueueJob, QueueManager, QueueSnapshot};
+use crate::settings::{self, AppSettings};
 use serde::Serialize;
+use std::path::PathBuf;
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CommandPreview {
     pub args: Vec<String>,
     pub formatted: String,
 }
-use crate::settings::{self, AppSettings};
-use std::path::PathBuf;
-use tauri::State;
 
 #[tauri::command]
 pub fn get_settings(paths: State<'_, AppPaths>) -> Result<AppSettings, String> {
@@ -79,4 +80,142 @@ pub fn read_clipboard_text(app: tauri::AppHandle) -> Result<String, String> {
     app.clipboard()
         .read_text()
         .map_err(|e| format!("Failed to read clipboard: {e}"))
+}
+
+#[tauri::command]
+pub fn get_queue_snapshot(queue: State<'_, QueueManager>) -> QueueSnapshot {
+    queue.snapshot()
+}
+
+#[tauri::command]
+pub fn enqueue_job(
+    app: AppHandle,
+    queue: State<'_, QueueManager>,
+    title: String,
+    thumbnail_url: Option<String>,
+    config: JobConfig,
+    start_immediately: bool,
+) -> Result<QueueJob, String> {
+    queue.enqueue_job(&app, title, thumbnail_url, config, start_immediately)
+}
+
+#[tauri::command]
+pub fn start_queue(app: AppHandle, queue: State<'_, QueueManager>) {
+    queue.start_queue(&app);
+}
+
+#[tauri::command]
+pub fn pause_queue(app: AppHandle, queue: State<'_, QueueManager>) {
+    queue.pause_queue(&app);
+}
+
+#[tauri::command]
+pub fn stop_current_job(queue: State<'_, QueueManager>) {
+    queue.stop_current_job();
+}
+
+#[tauri::command]
+pub fn move_queue_job(app: AppHandle, queue: State<'_, QueueManager>, id: String, direction: i32) {
+    queue.move_job(&app, &id, direction);
+}
+
+#[tauri::command]
+pub fn reorder_queue_job(
+    app: AppHandle,
+    queue: State<'_, QueueManager>,
+    source_id: String,
+    target_id: String,
+) {
+    queue.reorder_job(&app, &source_id, &target_id);
+}
+
+#[tauri::command]
+pub fn remove_queue_job(app: AppHandle, queue: State<'_, QueueManager>, id: String) {
+    queue.remove_job(&app, &id);
+}
+
+#[tauri::command]
+pub fn retry_queue_job(app: AppHandle, queue: State<'_, QueueManager>, id: String) {
+    queue.retry_job(&app, &id);
+}
+
+#[tauri::command]
+pub fn clear_completed_jobs(app: AppHandle, queue: State<'_, QueueManager>) {
+    queue.clear_completed(&app);
+}
+
+#[tauri::command]
+pub fn clear_all_jobs(app: AppHandle, queue: State<'_, QueueManager>) {
+    queue.clear_all(&app);
+}
+
+#[tauri::command]
+pub fn edit_queue_job(
+    app: AppHandle,
+    queue: State<'_, QueueManager>,
+    id: String,
+) -> Result<(), String> {
+    queue.edit_job(&app, &id)
+}
+
+#[tauri::command]
+pub fn open_queue_window(app: AppHandle) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("queue") {
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    WebviewWindowBuilder::new(&app, "queue", WebviewUrl::App("index.html#queue".into()))
+        .title("project-y — Queue")
+        .inner_size(940.0, 620.0)
+        .min_inner_size(720.0, 480.0)
+        .resizable(true)
+        .build()
+        .map_err(|e| format!("Failed to open queue window: {e}"))?;
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn reveal_in_file_manager(path: String) -> Result<(), String> {
+    let target = PathBuf::from(path.trim());
+    let fallback_dir = target
+        .parent()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| target.clone());
+
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = std::process::Command::new("open");
+        if target.exists() {
+            cmd.arg("-R").arg(&target);
+        } else {
+            cmd.arg(&fallback_dir);
+        }
+        cmd.spawn()
+            .map_err(|e| format!("Failed to open Finder: {e}"))?;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new("explorer");
+        if target.exists() {
+            cmd.arg(format!("/select,{}", target.display()));
+        } else {
+            cmd.arg(&fallback_dir);
+        }
+        cmd.spawn()
+            .map_err(|e| format!("Failed to open Explorer: {e}"))?;
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(&fallback_dir)
+            .spawn()
+            .map_err(|e| format!("Failed to open file manager: {e}"))?;
+    }
+
+    Ok(())
 }

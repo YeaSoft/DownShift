@@ -8,6 +8,8 @@ import type {
   JobConfig,
   LatestReleaseInfo,
   MediaInfo,
+  QueueJob,
+  QueueSnapshot,
 } from "./types";
 
 export async function getSettings(): Promise<AppSettings> {
@@ -69,4 +71,73 @@ export async function previewCommand(config: JobConfig): Promise<CommandPreview>
 
 export async function readClipboardText(): Promise<string> {
   return invoke<string>("read_clipboard_text");
+}
+
+export async function getQueueSnapshot(): Promise<QueueSnapshot> {
+  return invoke<QueueSnapshot>("get_queue_snapshot");
+}
+
+export async function enqueueJob(
+  title: string,
+  thumbnailUrl: string | null,
+  config: JobConfig,
+  startImmediately: boolean
+): Promise<QueueJob> {
+  return invoke<QueueJob>("enqueue_job", {
+    title,
+    thumbnailUrl,
+    config,
+    startImmediately,
+  });
+}
+
+export async function startQueue(): Promise<void> {
+  return invoke("start_queue");
+}
+
+export async function pauseQueue(): Promise<void> {
+  return invoke("pause_queue");
+}
+
+export async function stopCurrentJob(): Promise<void> {
+  return invoke("stop_current_job");
+}
+
+export async function moveQueueJob(id: string, direction: -1 | 1): Promise<void> {
+  return invoke("move_queue_job", { id, direction });
+}
+
+export async function reorderQueueJob(
+  sourceId: string,
+  targetId: string
+): Promise<void> {
+  return invoke("reorder_queue_job", { sourceId, targetId });
+}
+
+export async function removeQueueJob(id: string): Promise<void> {
+  return invoke("remove_queue_job", { id });
+}
+
+export async function retryQueueJob(id: string): Promise<void> {
+  return invoke("retry_queue_job", { id });
+}
+
+export async function clearCompletedJobs(): Promise<void> {
+  return invoke("clear_completed_jobs");
+}
+
+export async function clearAllJobs(): Promise<void> {
+  return invoke("clear_all_jobs");
+}
+
+export async function editQueueJob(id: string): Promise<void> {
+  return invoke("edit_queue_job", { id });
+}
+
+export async function openQueueWindow(): Promise<void> {
+  return invoke("open_queue_window");
+}
+
+export async function revealInFileManager(path: string): Promise<void> {
+  return invoke("reveal_in_file_manager", { path });
 }

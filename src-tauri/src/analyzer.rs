@@ -101,14 +101,42 @@ fn non_none_codec(val: Option<&str>) -> Option<String> {
     }
 }
 
-fn classify_stream(vcodec: Option<&str>, acodec: Option<&str>) -> Option<StreamKind> {
+fn classify_stream(
+    ext: &str,
+    vcodec: Option<&str>,
+    acodec: Option<&str>,
+    raw_vcodec: Option<&str>,
+    raw_acodec: Option<&str>,
+    resolution: Option<&str>,
+    audio_ext: Option<&str>,
+    video_ext: Option<&str>,
+) -> Option<StreamKind> {
+    if ext == "mhtml" {
+        return None;
+    }
+
     let has_v = vcodec.is_some();
     let has_a = acodec.is_some();
     match (has_v, has_a) {
         (true, true) => Some(StreamKind::Combined),
         (true, false) => Some(StreamKind::VideoOnly),
         (false, true) => Some(StreamKind::AudioOnly),
-        (false, false) => None,
+        (false, false) => {
+            // HLS audio-only renditions often report vcodec="none" and acodec=null
+            // with resolution="audio only" or audio_ext!="none".
+            let is_audio_only = resolution == Some("audio only")
+                || audio_ext.is_some_and(|e| !e.is_empty() && e != "none")
+                || (raw_vcodec == Some("none") && raw_acodec.is_none());
+            if is_audio_only {
+                return Some(StreamKind::AudioOnly);
+            }
+            let is_video_only = video_ext.is_some_and(|e| !e.is_empty() && e != "none")
+                || (raw_acodec == Some("none") && raw_vcodec.is_none());
+            if is_video_only {
+                return Some(StreamKind::VideoOnly);
+            }
+            None
+        }
     }
 }
 
@@ -213,10 +241,24 @@ pub fn parse_yt_dlp_json(raw_json: &str, fallback_url: &str) -> Result<MediaInfo
                 .unwrap_or("unknown")
                 .to_string();
 
-            let vcodec = non_none_codec(item.get("vcodec").and_then(Value::as_str));
-            let acodec = non_none_codec(item.get("acodec").and_then(Value::as_str));
+            let raw_vcodec = item.get("vcodec").and_then(Value::as_str);
+            let raw_acodec = item.get("acodec").and_then(Value::as_str);
+            let vcodec = non_none_codec(raw_vcodec);
+            let acodec = non_none_codec(raw_acodec);
+            let resolution_str = item.get("resolution").and_then(Value::as_str);
+            let audio_ext = item.get("audio_ext").and_then(Value::as_str);
+            let video_ext = item.get("video_ext").and_then(Value::as_str);
 
-            let Some(kind) = classify_stream(vcodec.as_deref(), acodec.as_deref()) else {
+            let Some(kind) = classify_stream(
+                &ext,
+                vcodec.as_deref(),
+                acodec.as_deref(),
+                raw_vcodec,
+                raw_acodec,
+                resolution_str,
+                audio_ext,
+                video_ext,
+            ) else {
                 // Skip storyboard / non-media formats (e.g., mhtml)
                 continue;
             };
@@ -416,5 +458,36 @@ mod tests {
         assert_eq!(info.subtitles.len(), 3);
         assert!(info.has_chapters);
         assert_eq!(info.chapter_count, 1);
+    }
+
+    #[test]
+    fn classifies_hls_audio_with_null_acodec_as_audio_only() {
+        let sample = r#"{
+            "id": "119444-000-A",
+            "title": "Rameau: Samson",
+            "formats": [
+                {
+                    "format_id": "VO-STA-audio_0-Französisch__Original_",
+                    "ext": "mp4",
+                    "vcodec": "none",
+                    "acodec": null,
+                    "language": "fr",
+                    "resolution": "audio only"
+                },
+                {
+                    "format_id": "VO-STA-2446",
+                    "ext": "mp4",
+                    "vcodec": "hev1.2.4.L123.B0",
+                    "acodec": "none",
+                    "resolution": "1920x1080"
+                }
+            ]
+        }"#;
+
+        let info = parse_yt_dlp_json(sample, "https://www.arte.tv/de/videos/119444-000-A/").unwrap();
+        assert_eq!(info.formats.len(), 2);
+        assert_eq!(info.formats[0].format_id, "VO-STA-audio_0-Französisch__Original_");
+        assert_eq!(info.formats[0].kind, StreamKind::AudioOnly);
+        assert_eq!(info.formats[1].kind, StreamKind::VideoOnly);
     }
 }

@@ -67,6 +67,7 @@ pub struct JobConfig {
     pub sub_langs: Vec<String>,
     pub sub_embed: bool,
     pub sub_format: String,
+    pub sub_convert: String,
 
     // Metadata & Extras
     pub embed_metadata: bool,
@@ -107,6 +108,7 @@ impl Default for JobConfig {
             sub_langs: Vec::new(),
             sub_embed: true,
             sub_format: "srt".to_string(),
+            sub_convert: String::new(),
             embed_metadata: true,
             embed_thumbnail: false,
             embed_chapters: true,
@@ -318,6 +320,11 @@ pub fn build_yt_dlp_args_checked(config: &JobConfig) -> Result<Vec<String>, Stri
             args.push("--write-auto-subs".to_string());
         }
 
+        if !config.sub_convert.trim().is_empty() {
+            args.push("--convert-subs".to_string());
+            args.push(config.sub_convert.trim().to_string());
+        }
+
         if config.sub_embed {
             args.push("--embed-subs".to_string());
         } else {
@@ -504,11 +511,13 @@ mod tests {
         cfg.sub_include_auto = true;
         cfg.sub_embed = false;
         cfg.sub_format = "srt".to_string();
+        cfg.sub_convert = "srt".to_string();
 
         let args = build_yt_dlp_args_checked(&cfg).unwrap();
         assert!(args.contains(&"--all-subs".to_string()));
         assert!(args.contains(&"--write-auto-subs".to_string()));
         assert!(args.contains(&"--write-subs".to_string()));
+        assert!(args.windows(2).any(|w| w == ["--convert-subs", "srt"]));
         assert!(args.windows(2).any(|w| w == ["--sub-format", "srt"]));
         assert!(!args.contains(&"--embed-subs".to_string()));
     }

@@ -3,14 +3,16 @@ pub mod app_paths;
 pub mod binary_manager;
 pub mod command_builder;
 pub mod commands;
+pub mod queue_manager;
 pub mod settings;
 
 use app_paths::AppPaths;
-use tauri::Manager;
+use queue_manager::QueueManager;
+use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
@@ -22,7 +24,12 @@ pub fn run() {
             paths
                 .ensure_dirs()
                 .expect("failed to initialize app data directories");
+
+            let queue_manager = QueueManager::new(paths.clone());
+            queue_manager.spawn_worker(app.handle().clone());
+
             app.manage(paths);
+            app.manage(queue_manager);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -36,7 +43,29 @@ pub fn run() {
             commands::analyze_url,
             commands::preview_command,
             commands::read_clipboard_text,
+            commands::get_queue_snapshot,
+            commands::enqueue_job,
+            commands::start_queue,
+            commands::pause_queue,
+            commands::stop_current_job,
+            commands::move_queue_job,
+            commands::reorder_queue_job,
+            commands::remove_queue_job,
+            commands::retry_queue_job,
+            commands::clear_completed_jobs,
+            commands::clear_all_jobs,
+            commands::edit_queue_job,
+            commands::open_queue_window,
+            commands::reveal_in_file_manager,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app_handle, event| {
+        if let RunEvent::Exit = event {
+            if let Some(queue) = app_handle.try_state::<QueueManager>() {
+                queue.shutdown();
+            }
+        }
+    });
 }

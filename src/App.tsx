@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import {
   AlertCircle,
   CheckCircle2,
@@ -14,10 +15,15 @@ import {
 import {
   analyzeUrl,
   checkYtDlpLatest,
+  enqueueJob,
   getBinaryStatuses,
+  getQueueSnapshot,
   getSettings,
+  openQueueWindow,
   previewCommand,
   readClipboardText,
+  startQueue,
+  stopCurrentJob,
 } from "./api";
 import { AdvancedTab } from "./components/AdvancedTab";
 import { FormatTab } from "./components/FormatTab";
@@ -34,7 +40,10 @@ import {
   type CombinedBinaryStatuses,
   type CommandPreview,
   type JobConfig,
+  type JobProgressEvent,
   type MediaInfo,
+  type QueueJob,
+  type QueueSnapshot,
 } from "./types";
 import { extractDroppedUrl, isValidHttpUrl } from "./utils/format";
 import { applyTheme } from "./utils/theme";
@@ -73,6 +82,10 @@ export function App() {
   const [jobConfig, setJobConfig] = useState<JobConfig>(() => createDefaultJobConfig());
   const [commandPreview, setCommandPreview] = useState<CommandPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [queueSnapshot, setQueueSnapshot] = useState<QueueSnapshot>({
+    jobs: [],
+    paused: false,
+  });
 
   const refreshStatuses = useCallback(async () => {
     const next = await getBinaryStatuses();
@@ -103,6 +116,62 @@ export function App() {
       window.clearInterval(interval);
     };
   }, [refreshClipboardUrl]);
+
+  useEffect(() => {
+    void getQueueSnapshot()
+      .then(setQueueSnapshot)
+      .catch(() => {});
+
+    const unlistenUpdated = listen<QueueSnapshot>("queue:updated", (ev) => {
+      setQueueSnapshot(ev.payload);
+    });
+    const unlistenProgress = listen<JobProgressEvent>(
+      "queue:job-progress",
+      (ev) => {
+        setQueueSnapshot((prev) => ({
+          ...prev,
+          jobs: prev.jobs.map((j) =>
+            j.id === ev.payload.id
+              ? {
+                  ...j,
+                  progress_percent: ev.payload.progress_percent,
+                  speed: ev.payload.speed,
+                  eta: ev.payload.eta,
+                  phase: ev.payload.phase,
+                }
+              : j
+          ),
+        }));
+      }
+    );
+
+    const unlistenEdit = listen<QueueJob>("queue:edit-job", (ev) => {
+      const job = ev.payload;
+      setAnalyzing(true);
+      setAnalyzeError(null);
+      analyzeUrl(job.config.url || job.url)
+        .then((info) => {
+          setMedia(info);
+          setJobConfig(job.config);
+          setActiveTab("streams");
+          setOpenSourceOpen(false);
+        })
+        .catch((err) => {
+          setJobConfig(job.config);
+          setAnalyzeError(err instanceof Error ? err.message : String(err));
+          setOpenSourceOpen(true);
+        })
+        .finally(() => {
+          setAnalyzing(false);
+        });
+    });
+
+    return () => {
+      void unlistenUpdated.then((u) => u());
+      void unlistenProgress.then((u) => u());
+      void unlistenEdit.then((u) => u());
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -223,6 +292,40 @@ export function App() {
     }
   };
 
+  const runningJob = queueSnapshot.jobs.find((j) => j.status === "running") ?? null;
+  const activeQueueCount = queueSnapshot.jobs.filter(
+    (j) => j.status === "pending" || j.status === "running"
+  ).length;
+
+  const handleAddToQueue = async (startImmediately: boolean) => {
+    if (!media) return;
+    const displayTitle = jobConfig.filename.trim() || media.title;
+    try {
+      await enqueueJob(
+        displayTitle,
+        media.thumbnail,
+        jobConfig,
+        startImmediately
+      );
+    } catch (err) {
+      setAnalyzeError(err instanceof Error ? err.message : String(err));
+      setOpenSourceOpen(true);
+    }
+  };
+
+  const handleStartButton = async () => {
+    if (runningJob) return;
+    if (queueSnapshot.paused && activeQueueCount > 0) {
+      await startQueue();
+      return;
+    }
+    if (media) {
+      await handleAddToQueue(true);
+    } else if (activeQueueCount > 0) {
+      await startQueue();
+    }
+  };
+
   const readyCount =
     (statuses?.yt_dlp.available ? 1 : 0) + (statuses?.ffmpeg.available ? 1 : 0);
 
@@ -262,26 +365,45 @@ export function App() {
             <span>Paste URL</span>
           </button>
 
-          <button className="toolbar-btn" disabled title="Coming in Milestone 4">
+          <button
+            className="toolbar-btn"
+            disabled={Boolean(runningJob) || (!media && activeQueueCount === 0)}
+            onClick={() => void handleStartButton()}
+            title="Start download"
+          >
             <Play size={17} />
             <span>Start</span>
           </button>
 
-          <button className="toolbar-btn" disabled title="Coming in Milestone 4">
+          <button
+            className="toolbar-btn"
+            disabled={!runningJob}
+            onClick={() => void stopCurrentJob()}
+            title="Stop active job"
+          >
             <Square size={17} />
             <span>Stop</span>
           </button>
 
-          <button className="toolbar-btn" disabled title="Coming in Milestone 4">
+          <button
+            className="toolbar-btn"
+            disabled={!media}
+            onClick={() => void handleAddToQueue(false)}
+            title="Add current configuration to queue"
+          >
             <Plus size={17} />
             <span>Add to Queue</span>
           </button>
         </div>
 
         <div className="toolbar-group">
-          <button className="toolbar-btn" disabled title="Coming in Milestone 4">
+          <button
+            className="toolbar-btn"
+            onClick={() => void openQueueWindow()}
+            title="Open Queue window"
+          >
             <ListOrdered size={17} />
-            <span>Queue (0)</span>
+            <span>Queue ({activeQueueCount})</span>
           </button>
 
           <button
@@ -443,7 +565,32 @@ export function App() {
 
       {/* Bottom Status Bar */}
       <footer className="status-bar">
-        <span>{analyzing ? "Analyzing URL..." : "Idle"}</span>
+        <div className="status-bar-left">
+          {analyzing ? (
+            <span>Analyzing URL...</span>
+          ) : runningJob ? (
+            <>
+              <span className="status-job-title" title={runningJob.title}>
+                {runningJob.phase ?? "Running"}: {runningJob.title}
+              </span>
+              <div className="status-progress-wrap">
+                <div className="progress-track">
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${runningJob.progress_percent}%` }}
+                  />
+                </div>
+              </div>
+              <span>
+                {runningJob.progress_percent.toFixed(1)}%
+                {runningJob.speed ? ` • ${runningJob.speed}` : ""}
+                {runningJob.eta ? ` • ETA ${runningJob.eta}` : ""}
+              </span>
+            </>
+          ) : (
+            <span>Idle</span>
+          )}
+        </div>
         <span>Binaries ready: {readyCount}/2</span>
       </footer>
 

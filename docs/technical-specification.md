@@ -116,6 +116,7 @@ Configurable per binary (`yt-dlp` and `ffmpeg`) in **Settings**:
      * **"Select All Subtitles"** checkbox (`--all-subs`).
      * Toggle: **Include Auto-Generated Captions** (`--write-auto-subs`).
      * Checkable list of available subtitle languages (`--sub-langs`).
+     * Convert subtitles (`--convert-subs`: None, `srt`, `vtt`, `ass`, `lrc`).
      * Delivery mode: **Embed in container** (`--embed-subs`) vs. **Save as external files** (`--write-subs` + `--sub-format` e.g., `srt`, `vtt`, `ass`).
   4. **Metadata & Extras**
      * Embed Metadata (`--embed-metadata`)
@@ -196,10 +197,14 @@ interface QueueJob {
 ```
 
 ### 8.3 Execution Rules
-* **Sequential Execution:** Only **1 job runs at a time**. When a job finishes (`completed`, `failed`, or `cancelled`), the Queue Manager automatically picks the next `pending` job unless the queue is paused.
+* **Sequential Execution & HandBrake State Model:**
+  * Only **1 job runs at a time**.
+  * The queue is **NOT RUNNING (paused) by default** on startup.
+  * Adding a job via **Add to Queue** does not start the queue if it is not running.
+  * Clicking **Start** (or **Resume Queue**) starts sequential processing; once all pending jobs finish, the queue automatically returns to **NOT RUNNING** so subsequent **Add to Queue** actions wait for the user to start the queue again.
 * **Queue Window Features:**
   * Job list with status badge, title, progress bar, speed/ETA.
-  * **Actions:** Move Up / Move Down (for pending jobs), Remove, Retry (for failed/cancelled jobs), Clear Completed, Pause/Resume Queue, **Reveal in Finder / Explorer** (for completed jobs).
+  * **Actions:** Move Up / Move Down (for pending jobs), **Edit** (for non-running jobs: loads the job's `JobConfig` back into the Main Window and removes it from the queue), Remove, Retry (for failed/cancelled jobs), Clear Completed, **Clear All** (removes all non-running jobs), Pause/Resume Queue, **Reveal in Finder / Explorer** (for completed jobs).
   * **Inspect Command Line:** Selecting any job displays its exact `yt-dlp ...` command line with a Copy button.
   * **Activity Log:** Live-updating raw stdout/stderr log viewer per job (and global runner events).
 

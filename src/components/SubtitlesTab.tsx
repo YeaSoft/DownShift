@@ -81,6 +81,26 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
           </div>
         </div>
 
+        <div className="field-group">
+          <label className="field-label" htmlFor="sub-convert">
+            Convert Subtitles (--convert-subs)
+          </label>
+          <select
+            id="sub-convert"
+            className="text-input"
+            value={config.sub_convert}
+            onChange={(e) =>
+              onChange((prev) => ({ ...prev, sub_convert: e.target.value }))
+            }
+          >
+            <option value="">None (keep original)</option>
+            <option value="srt">SRT (.srt)</option>
+            <option value="vtt">WebVTT (.vtt)</option>
+            <option value="ass">ASS (.ass)</option>
+            <option value="lrc">LRC (.lrc)</option>
+          </select>
+        </div>
+
         {!config.sub_embed && (
           <div className="field-group">
             <label className="field-label" htmlFor="sub-format">
