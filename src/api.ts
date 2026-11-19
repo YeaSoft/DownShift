@@ -4,7 +4,9 @@ import type {
   AppSettings,
   BinaryStatus,
   CombinedBinaryStatuses,
+  JobConfig,
   LatestReleaseInfo,
+  MediaInfo,
 } from "./types";
 
 export async function getSettings(): Promise<AppSettings> {
@@ -54,4 +56,16 @@ export async function pickExecutable(defaultPath?: string): Promise<string | nul
     defaultPath,
   });
   return typeof result === "string" ? result : null;
+}
+
+export async function analyzeUrl(url: string): Promise<MediaInfo> {
+  return invoke<MediaInfo>("analyze_url", { url });
+}
+
+export async function previewCommand(config: JobConfig): Promise<string[]> {
+  return invoke<string[]>("preview_command", { config });
+}
+
+export async function readClipboardText(): Promise<string> {
+  return invoke<string>("read_clipboard_text");
 }

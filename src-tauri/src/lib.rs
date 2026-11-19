@@ -1,5 +1,7 @@
+pub mod analyzer;
 pub mod app_paths;
 pub mod binary_manager;
+pub mod command_builder;
 pub mod commands;
 pub mod settings;
 
@@ -10,6 +12,7 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             let data_dir = app
                 .path()
@@ -30,6 +33,9 @@ pub fn run() {
             commands::check_yt_dlp_latest,
             commands::update_managed_yt_dlp,
             commands::install_managed_ffmpeg,
+            commands::analyze_url,
+            commands::preview_command,
+            commands::read_clipboard_text,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

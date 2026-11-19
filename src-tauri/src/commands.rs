@@ -1,7 +1,9 @@
+use crate::analyzer::{self, MediaInfo};
 use crate::app_paths::AppPaths;
 use crate::binary_manager::{
     self, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
 };
+use crate::command_builder::{self, JobConfig};
 use crate::settings::{self, AppSettings};
 use std::path::PathBuf;
 use tauri::State;
@@ -50,4 +52,22 @@ pub async fn update_managed_yt_dlp(paths: State<'_, AppPaths>) -> Result<BinaryS
 #[tauri::command]
 pub async fn install_managed_ffmpeg(paths: State<'_, AppPaths>) -> Result<BinaryStatus, String> {
     binary_manager::install_managed_ffmpeg(&paths).await
+}
+
+#[tauri::command]
+pub async fn analyze_url(paths: State<'_, AppPaths>, url: String) -> Result<MediaInfo, String> {
+    analyzer::analyze_url(&paths, &url).await
+}
+
+#[tauri::command]
+pub fn preview_command(config: JobConfig) -> Vec<String> {
+    command_builder::build_yt_dlp_args(&config)
+}
+
+#[tauri::command]
+pub fn read_clipboard_text(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard()
+        .read_text()
+        .map_err(|e| format!("Failed to read clipboard: {e}"))
 }

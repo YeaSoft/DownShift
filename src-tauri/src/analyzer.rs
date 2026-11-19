@@ -1,0 +1,420 @@
+use crate::app_paths::AppPaths;
+use crate::binary_manager::{managed_yt_dlp_path, resolve_binary_path};
+use crate::settings;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use tokio::process::Command;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StreamKind {
+    Combined,
+    VideoOnly,
+    AudioOnly,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StreamFormat {
+    pub format_id: String,
+    pub ext: String,
+    pub kind: StreamKind,
+    pub vcodec: Option<String>,
+    pub acodec: Option<String>,
+    pub resolution: Option<String>,
+    pub width: Option<u64>,
+    pub height: Option<u64>,
+    pub fps: Option<f64>,
+    pub tbr: Option<f64>,
+    pub vbr: Option<f64>,
+    pub abr: Option<f64>,
+    pub filesize: Option<u64>,
+    pub filesize_approx: Option<u64>,
+    pub format_note: Option<String>,
+    pub language: Option<String>,
+    pub protocol: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubtitleTrack {
+    pub lang: String,
+    pub name: Option<String>,
+    pub exts: Vec<String>,
+    pub is_auto: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MediaInfo {
+    pub id: String,
+    pub title: String,
+    pub suggested_filename: String,
+    pub uploader: Option<String>,
+    pub channel: Option<String>,
+    pub duration: Option<f64>,
+    pub upload_date: Option<String>,
+    pub thumbnail: Option<String>,
+    pub webpage_url: String,
+    pub extractor: Option<String>,
+    pub formats: Vec<StreamFormat>,
+    pub subtitles: Vec<SubtitleTrack>,
+    pub has_chapters: bool,
+    pub chapter_count: usize,
+}
+
+/// Sanitizes a video title into an OS-safe filename base (without extension).
+pub fn sanitize_filename(title: &str) -> String {
+    let mut cleaned = String::with_capacity(title.len());
+    let mut prev_space = false;
+
+    for ch in title.chars() {
+        let is_illegal = matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
+            || ch.is_control();
+        if is_illegal {
+            if !prev_space && !cleaned.is_empty() {
+                cleaned.push(' ');
+                prev_space = true;
+            }
+        } else if ch.is_whitespace() {
+            if !prev_space && !cleaned.is_empty() {
+                cleaned.push(' ');
+                prev_space = true;
+            }
+        } else {
+            cleaned.push(ch);
+            prev_space = false;
+        }
+    }
+
+    let trimmed = cleaned.trim_matches(|c: char| c == ' ' || c == '.');
+    if trimmed.is_empty() {
+        "video".to_string()
+    } else {
+        // Keep filenames well within common filesystem limits (255 bytes)
+        trimmed.chars().take(180).collect()
+    }
+}
+
+fn non_none_codec(val: Option<&str>) -> Option<String> {
+    match val.map(str::trim) {
+        Some(s) if !s.is_empty() && s != "none" => Some(s.to_string()),
+        _ => None,
+    }
+}
+
+fn classify_stream(vcodec: Option<&str>, acodec: Option<&str>) -> Option<StreamKind> {
+    let has_v = vcodec.is_some();
+    let has_a = acodec.is_some();
+    match (has_v, has_a) {
+        (true, true) => Some(StreamKind::Combined),
+        (true, false) => Some(StreamKind::VideoOnly),
+        (false, true) => Some(StreamKind::AudioOnly),
+        (false, false) => None,
+    }
+}
+
+fn parse_subtitles_map(
+    root: &Value,
+    key: &str,
+    is_auto: bool,
+) -> Vec<SubtitleTrack> {
+    let Some(map) = root.get(key).and_then(Value::as_object) else {
+        return Vec::new();
+    };
+
+    let mut ordered = BTreeMap::new();
+    for (lang, entries) in map {
+        let mut exts = Vec::new();
+        let mut name: Option<String> = None;
+
+        if let Some(arr) = entries.as_array() {
+            for item in arr {
+                if name.is_none() {
+                    name = item
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .map(ToString::to_string);
+                }
+                if let Some(ext) = item.get("ext").and_then(Value::as_str) {
+                    if !exts.iter().any(|e| e == ext) {
+                        exts.push(ext.to_string());
+                    }
+                }
+            }
+        }
+
+        ordered.insert(
+            lang.clone(),
+            SubtitleTrack {
+                lang: lang.clone(),
+                name,
+                exts,
+                is_auto,
+            },
+        );
+    }
+
+    ordered.into_values().collect()
+}
+
+/// Parses raw `yt-dlp -j` JSON output into a structured `MediaInfo`.
+pub fn parse_yt_dlp_json(raw_json: &str, fallback_url: &str) -> Result<MediaInfo, String> {
+    let root: Value = serde_json::from_str(raw_json)
+        .map_err(|e| format!("Failed to parse yt-dlp JSON output: {e}"))?;
+
+    let id = root
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown")
+        .to_string();
+    let title = root
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or("Untitled Video")
+        .to_string();
+    let suggested_filename = sanitize_filename(&title);
+
+    let uploader = root
+        .get("uploader")
+        .and_then(Value::as_str)
+        .map(ToString::to_string);
+    let channel = root
+        .get("channel")
+        .and_then(Value::as_str)
+        .map(ToString::to_string);
+    let duration = root.get("duration").and_then(Value::as_f64);
+    let upload_date = root
+        .get("upload_date")
+        .and_then(Value::as_str)
+        .map(ToString::to_string);
+    let thumbnail = root
+        .get("thumbnail")
+        .and_then(Value::as_str)
+        .map(ToString::to_string);
+    let webpage_url = root
+        .get("webpage_url")
+        .and_then(Value::as_str)
+        .unwrap_or(fallback_url)
+        .to_string();
+    let extractor = root
+        .get("extractor_key")
+        .or_else(|| root.get("extractor"))
+        .and_then(Value::as_str)
+        .map(ToString::to_string);
+
+    let mut formats = Vec::new();
+    if let Some(raw_formats) = root.get("formats").and_then(Value::as_array) {
+        for item in raw_formats {
+            let Some(format_id) = item.get("format_id").and_then(Value::as_str) else {
+                continue;
+            };
+            let ext = item
+                .get("ext")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown")
+                .to_string();
+
+            let vcodec = non_none_codec(item.get("vcodec").and_then(Value::as_str));
+            let acodec = non_none_codec(item.get("acodec").and_then(Value::as_str));
+
+            let Some(kind) = classify_stream(vcodec.as_deref(), acodec.as_deref()) else {
+                // Skip storyboard / non-media formats (e.g., mhtml)
+                continue;
+            };
+
+            let width = item.get("width").and_then(Value::as_u64);
+            let height = item.get("height").and_then(Value::as_u64);
+            let resolution = item
+                .get("resolution")
+                .and_then(Value::as_str)
+                .map(ToString::to_string)
+                .or_else(|| match (width, height) {
+                    (Some(w), Some(h)) => Some(format!("{w}x{h}")),
+                    _ => None,
+                });
+
+            formats.push(StreamFormat {
+                format_id: format_id.to_string(),
+                ext,
+                kind,
+                vcodec,
+                acodec,
+                resolution,
+                width,
+                height,
+                fps: item.get("fps").and_then(Value::as_f64),
+                tbr: item.get("tbr").and_then(Value::as_f64),
+                vbr: item.get("vbr").and_then(Value::as_f64),
+                abr: item.get("abr").and_then(Value::as_f64),
+                filesize: item.get("filesize").and_then(Value::as_u64),
+                filesize_approx: item.get("filesize_approx").and_then(Value::as_u64),
+                format_note: item
+                    .get("format_note")
+                    .and_then(Value::as_str)
+                    .map(ToString::to_string),
+                language: item
+                    .get("language")
+                    .and_then(Value::as_str)
+                    .map(ToString::to_string),
+                protocol: item
+                    .get("protocol")
+                    .and_then(Value::as_str)
+                    .map(ToString::to_string),
+            });
+        }
+    }
+
+    let mut subtitles = parse_subtitles_map(&root, "subtitles", false);
+    subtitles.extend(parse_subtitles_map(&root, "automatic_captions", true));
+
+    let chapter_count = root
+        .get("chapters")
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .unwrap_or(0);
+
+    Ok(MediaInfo {
+        id,
+        title,
+        suggested_filename,
+        uploader,
+        channel,
+        duration,
+        upload_date,
+        thumbnail,
+        webpage_url,
+        extractor,
+        formats,
+        subtitles,
+        has_chapters: chapter_count > 0,
+        chapter_count,
+    })
+}
+
+/// Validates that `url` is an http(s) URL and runs `yt-dlp -j --no-playlist`.
+pub async fn analyze_url(paths: &AppPaths, url: &str) -> Result<MediaInfo, String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("http://") || trimmed.starts_with("https://")) {
+        return Err("Please enter a valid http:// or https:// URL.".to_string());
+    }
+
+    let current_settings = settings::load_settings(&paths.settings_file)?;
+    let yt_dlp_path = resolve_binary_path(
+        current_settings.yt_dlp_mode,
+        &current_settings.yt_dlp_external_path,
+        &managed_yt_dlp_path(paths),
+        "yt-dlp",
+    );
+
+    let output = Command::new(&yt_dlp_path)
+        .args(["-j", "--no-playlist", "--no-warnings", trimmed])
+        .output()
+        .await
+        .map_err(|e| format!("Failed to run yt-dlp ({}): {e}", yt_dlp_path.display()))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(if stderr.is_empty() {
+            format!("yt-dlp exited with status {}", output.status)
+        } else {
+            stderr
+        });
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let first_json_line = stdout
+        .lines()
+        .find(|line| !line.trim().is_empty())
+        .ok_or_else(|| "yt-dlp returned empty output.".to_string())?;
+
+    parse_yt_dlp_json(first_json_line, trimmed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitizes_filenames_for_cross_platform_safety() {
+        assert_eq!(
+            sanitize_filename("KI: Die letzte Erfindung? / Teil 1*"),
+            "KI Die letzte Erfindung Teil 1"
+        );
+        assert_eq!(sanitize_filename("...   "), "video");
+        assert_eq!(sanitize_filename("Normal Title (2026)"), "Normal Title (2026)");
+    }
+
+    #[test]
+    fn parses_multi_audio_yt_dlp_json() {
+        let sample = r#"{
+            "id": "128061-000-A",
+            "title": "KI: Die letzte Erfindung?",
+            "uploader": "ARTE",
+            "duration": 3120.5,
+            "upload_date": "20261110",
+            "thumbnail": "https://example.com/thumb.jpg",
+            "webpage_url": "https://www.arte.tv/de/videos/128061-000-A/",
+            "extractor_key": "ArteTV",
+            "formats": [
+                {
+                    "format_id": "sb0",
+                    "ext": "mhtml",
+                    "vcodec": "none",
+                    "acodec": "none"
+                },
+                {
+                    "format_id": "hls-audio-de",
+                    "ext": "mp4",
+                    "vcodec": "none",
+                    "acodec": "mp4a.40.2",
+                    "abr": 128.0,
+                    "language": "de"
+                },
+                {
+                    "format_id": "hls-audio-fr",
+                    "ext": "mp4",
+                    "vcodec": "none",
+                    "acodec": "mp4a.40.2",
+                    "abr": 128.0,
+                    "language": "fr"
+                },
+                {
+                    "format_id": "hls-1080p",
+                    "ext": "mp4",
+                    "vcodec": "avc1.640028",
+                    "acodec": "none",
+                    "width": 1920,
+                    "height": 1080,
+                    "fps": 25.0,
+                    "vbr": 3500.0
+                },
+                {
+                    "format_id": "http-720p",
+                    "ext": "mp4",
+                    "vcodec": "avc1.4d401f",
+                    "acodec": "mp4a.40.2",
+                    "resolution": "1280x720"
+                }
+            ],
+            "subtitles": {
+                "de": [{"ext": "vtt", "name": "Deutsch"}],
+                "fr": [{"ext": "vtt", "name": "Français"}]
+            },
+            "automatic_captions": {
+                "en": [{"ext": "vtt"}]
+            },
+            "chapters": [{"title": "Intro", "start_time": 0.0, "end_time": 60.0}]
+        }"#;
+
+        let info = parse_yt_dlp_json(sample, "https://fallback.example").unwrap();
+        assert_eq!(info.id, "128061-000-A");
+        assert_eq!(info.suggested_filename, "KI Die letzte Erfindung");
+        assert_eq!(info.formats.len(), 4); // storyboard skipped
+        assert_eq!(info.formats[0].kind, StreamKind::AudioOnly);
+        assert_eq!(info.formats[2].kind, StreamKind::VideoOnly);
+        assert_eq!(info.formats[2].resolution.as_deref(), Some("1920x1080"));
+        assert_eq!(info.formats[3].kind, StreamKind::Combined);
+        assert_eq!(info.subtitles.len(), 3);
+        assert!(info.has_chapters);
+        assert_eq!(info.chapter_count, 1);
+    }
+}

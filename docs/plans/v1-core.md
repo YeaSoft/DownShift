@@ -9,7 +9,7 @@
 | Milestone | Status | Completed | Notes |
 | :--- | :--- | :--- | :--- |
 | **Milestone 1:** Project Scaffolding & Binary Management | ✅ Done | 2026-11-19 | Local macOS build & tests passed; CI workflow added (runs on push). |
-| **Milestone 2:** URL Analysis & Streams / Summary Tab | ⏳ Pending | — | |
+| **Milestone 2:** URL Analysis & Streams / Summary Tab | ✅ Done | 2026-11-19 | `Analyzer`, `CommandBuilder`, Open Source modal, URL drag-and-drop, and multi-audio Streams tab verified. |
 | **Milestone 3:** Configuration Tabs & Live Command Preview | ⏳ Pending | — | |
 | **Milestone 4:** Queue Engine, Persistence & Queue Window | ⏳ Pending | — | |
 | **Milestone 5:** Presets & Polish | ⏳ Pending | — | |
@@ -42,23 +42,29 @@
 **Goal:** Open a URL, inspect it via `yt-dlp -j`, and select video + multi-audio streams.
 
 ### Tasks
-- [ ] Implement `Analyzer` in Rust:
-  - [ ] Spawn `yt-dlp -j --no-playlist <url>` (applying configured cookies/proxy if set).
-  - [ ] Parse JSON into structured `MediaInfo` (metadata, categorized formats, subtitles, chapters).
-  - [ ] Implement OS-safe filename sanitization from video title.
-- [ ] Build **Main Window** shell:
-  - [ ] Top toolbar with **Open Source** button (opening the URL input modal with clipboard paste helper + loading/error state) and empty-state welcome/drop panel.
-  - [ ] Drag-and-drop handler for `http(s)://` URLs (`text/uri-list` / `text/plain`) on the Main Window.
-  - [ ] State reset on new URL analysis (resetting source metadata, streams, subtitles, and filename while preserving general settings).
-  - [ ] **Source Header** (thumbnail, title, duration, uploader).
-  - [ ] **Streams / Summary** tab:
-    - [ ] Destination folder & filename inputs.
-    - [ ] Stream table with checkboxes supporting combined streams OR video + **multiple audio tracks** (`--audio-multistreams`).
-- [ ] Implement `CommandBuilder` (initial version for formats & output path).
+- [x] Implement `Analyzer` in Rust:
+  - [x] Spawn `yt-dlp -j --no-playlist <url>` (applying configured cookies/proxy if set).
+  - [x] Parse JSON into structured `MediaInfo` (metadata, categorized formats, subtitles, chapters).
+  - [x] Implement OS-safe filename sanitization from video title.
+- [x] Build **Main Window** shell:
+  - [x] Top toolbar with **Open URL** button (always opens the URL entry modal on first click, with native clipboard Paste button + loading/error state), **Paste URL** button (enabled only when a valid `http(s)://` URL is in the clipboard), and empty-state welcome/drop panel.
+  - [x] Drag-and-drop handler for `http(s)://` URLs (`text/uri-list` / `text/plain`) on the Main Window.
+  - [x] State reset on new URL analysis (resetting source metadata, streams, subtitles, and filename while preserving general settings).
+  - [x] **Source Header** (thumbnail, title, duration, uploader).
+  - [x] **Streams / Summary** tab:
+    - [x] Destination folder & filename inputs.
+    - [x] Stream table with checkboxes supporting combined streams OR video + **multiple audio tracks** (`--audio-multistreams`).
+- [x] Implement `CommandBuilder` (initial version for formats & output path).
 
 ### Verification
-- [ ] Analyzing a single video URL (e.g. YouTube or `arte.de` multi-audio documentary) populates the Source Header and stream table accurately.
-- [ ] Selecting 1 video + 2 audio streams generates the expected `-f <v>+<a1>+<a2> --audio-multistreams` arguments.
+- [x] Analyzing a single video URL (e.g. YouTube or `arte.de` multi-audio documentary) populates the Source Header and stream table accurately.
+- [x] Selecting 1 video + 2 audio streams generates the expected `-f <v>+<a1>+<a2> --audio-multistreams` arguments.
+
+### Representative Test URLs
+* **ARD Mediathek (TV series episode):** `https://www.ardmediathek.de/video/tatort/narrentanz-2026/wdr/Y3JpZDovL3dkci5kZS9CZWl0cmFnLXNvcGhvcmEtOTA3NDhhYTctY2ViMi00YjM4LWJkYzQtNTM3YmQ5OTljMjlk`
+* **ARTE (opera):** `https://www.arte.tv/de/videos/132127-000-A/georg-friedrich-haendel-agrippina/`
+* **ARTE (multi-audio documentary):** `https://www.arte.tv/de/videos/128061-000-A/ki-die-letzte-erfindung-der-menschheit/`
+* **YouTube:** `https://youtu.be/HciQuGyjL9I?si=97iHJOcQAhyNY_Tl`
 
 ---
 

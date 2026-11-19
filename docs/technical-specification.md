@@ -11,7 +11,7 @@
 `project-y` is a cross-platform desktop GUI wrapper for [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) inspired by [HandBrake](https://handbrake.fr). It provides an inspect → configure → queue/execute workflow for downloading single-video media URLs with full control over stream selection (including multiple audio tracks), subtitles, post-processing, and job queuing.
 
 ### 1.1 Core Workflow
-1. User clicks **Open Source** in the top toolbar (opening the **Open Source** dialog) or **drags and drops** a URL onto the Main Window.
+1. User clicks **Open URL** in the top toolbar (opening the **Open URL** dialog), clicks **Paste URL** (when a valid `http(s)://` URL is in the clipboard), or **drags and drops** a URL onto the Main Window.
 2. `project-y` invokes `yt-dlp -j --no-playlist <url>` to extract structured JSON metadata.
 3. On analysis completion, source-specific UI state (Source Header, streams, subtitles, destination filename) is reset to the new URL's values, while the active **Preset** and general/network settings remain applied.
 4. The UI displays the **Source Header** (title, thumbnail, duration, uploader, upload date) and populates the **Streams / Summary** tab and **Subtitles** tab.
@@ -90,7 +90,8 @@ Configurable per binary (`yt-dlp` and `ffmpeg`) in **Settings**:
 
 ### 5.1 Main Window Layout
 * **Top Toolbar (HandBrake-style):**
-  * **Open Source** (opens the **Open Source** modal dialog with a URL input, optional clipboard `http(s)://` auto-detect / Paste button, and **Analyze** trigger)
+  * **Open URL** (always opens the **Open URL** modal dialog with a URL input, native clipboard Paste button, and **Analyze** trigger)
+  * **Paste URL** (enabled only when a valid `http(s)://` URL is detected in the clipboard; immediately analyzes it)
   * **Presets** dropdown + Save/Manage preset button
   * **Start** (adds current config & starts immediately if queue is idle; or resumes paused queue)
   * **Stop** (terminates the currently running job cleanly, then kills process group if needed)
