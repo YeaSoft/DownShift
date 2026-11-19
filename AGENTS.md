@@ -7,8 +7,9 @@ This file provides guidance for AI coding agents working in the `project-y` repo
 `project-y` (working name) is a cross-platform desktop GUI wrapper for [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) inspired by [HandBrake](https://handbrake.fr).
 - **Stack:** Tauri v2 (Rust backend + TypeScript/React frontend).
 - **Key Docs:**
-  - [docs/technical-specification.md](docs/technical-specification.md) — Architecture, data models, UI tabs, and `yt-dlp` integration.
-  - [docs/implementation-plan.md](docs/implementation-plan.md) — Phased milestones and verification criteria.
+  - [docs/technical-specification.md](docs/technical-specification.md) — Living specification of architecture, data models, UI tabs, and `yt-dlp` integration.
+  - [docs/plans/v1-core.md](docs/plans/v1-core.md) — Active v1 implementation plan, milestones, and status tracking.
+  - `docs/plans/` — Directory for future feature plans (e.g., `001-playlist-support.md`).
 
 ## Core Design Principles
 
@@ -30,5 +31,8 @@ This file provides guidance for AI coding agents working in the `project-y` repo
   - Support both Main Window and dedicated Queue Window via Tauri v2 multi-window APIs.
 - **Testing:**
   - Write unit tests for `CommandBuilder`, filename sanitization, progress line parsing, and queue persistence.
+- **Documentation & Plan Tracking:**
+  - Update the active plan in `docs/plans/` (status summary table and `- [x]` checkboxes) whenever a milestone or task is completed and verified, before asking the user to commit.
+  - For new features after v1, create a dedicated plan in `docs/plans/NNN-<feature-name>.md` (Status table + Goal + Spec Changes + Milestones with checkboxes + Verification) and keep `docs/technical-specification.md` updated as the living spec.
 - **Git & Commits:**
   - **Do not run `git commit` or `git push`.** The user signs all commits locally. Leave verified changes in the working tree, ask the user to commit, and suggest a commit message including a `Co-authored-by:` trailer.
