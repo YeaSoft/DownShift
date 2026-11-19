@@ -19,6 +19,7 @@ import {
   getBinaryStatuses,
   getQueueSnapshot,
   getSettings,
+  listPresets,
   openQueueWindow,
   previewCommand,
   readClipboardText,
@@ -30,11 +31,13 @@ import { FormatTab } from "./components/FormatTab";
 import { MetadataTab } from "./components/MetadataTab";
 import { NetworkTab } from "./components/NetworkTab";
 import { OpenSourceModal } from "./components/OpenSourceModal";
+import { PresetBar } from "./components/PresetBar";
 import { SettingsModal } from "./components/SettingsModal";
 import { SourceHeader } from "./components/SourceHeader";
 import { StreamsTab } from "./components/StreamsTab";
 import { SubtitlesTab } from "./components/SubtitlesTab";
 import {
+  applyPresetToJobConfig,
   createDefaultJobConfig,
   type AppSettings,
   type CombinedBinaryStatuses,
@@ -42,6 +45,7 @@ import {
   type JobConfig,
   type JobProgressEvent,
   type MediaInfo,
+  type Preset,
   type QueueJob,
   type QueueSnapshot,
 } from "./types";
@@ -86,11 +90,37 @@ export function App() {
     jobs: [],
     paused: false,
   });
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [activePresetId, setActivePresetId] = useState<string>("sys-best-quality");
 
   const refreshStatuses = useCallback(async () => {
     const next = await getBinaryStatuses();
     setStatuses(next);
   }, []);
+
+  const refreshPresets = useCallback(async (selectId?: string) => {
+    try {
+      const loaded = await listPresets();
+      setPresets(loaded);
+      if (selectId && loaded.some((p) => p.id === selectId)) {
+        setActivePresetId(selectId);
+        const target = loaded.find((p) => p.id === selectId);
+        if (target) {
+          setJobConfig((prev) => applyPresetToJobConfig(target, prev));
+        }
+      } else if (loaded.length > 0) {
+        setActivePresetId((prev) =>
+          loaded.some((p) => p.id === prev) ? prev : loaded[0].id
+        );
+      }
+    } catch (err) {
+      console.error("Failed to load presets:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPresets();
+  }, [refreshPresets]);
 
   const refreshClipboardUrl = useCallback(async () => {
     try {
@@ -424,6 +454,19 @@ export function App() {
             Open Settings
           </button>
         </div>
+      )}
+
+      {presets.length > 0 && (
+        <PresetBar
+          presets={presets}
+          activePresetId={activePresetId}
+          jobConfig={jobConfig}
+          onSelectPreset={(preset) => {
+            setActivePresetId(preset.id);
+            setJobConfig((prev) => applyPresetToJobConfig(preset, prev));
+          }}
+          onPresetsChanged={refreshPresets}
+        />
       )}
 
       {dragOver && (

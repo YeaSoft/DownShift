@@ -12,7 +12,7 @@
 | **Milestone 2:** URL Analysis & Streams / Summary Tab | ✅ Done | 2026-11-19 | `Analyzer`, `CommandBuilder`, Open Source modal, URL drag-and-drop, and multi-audio Streams tab verified. |
 | **Milestone 3:** Configuration Tabs & Live Command Preview | ✅ Done | 2026-11-19 | All 6 tabs, expanded `JobConfig` & `CommandBuilder`, shell-safe extra args, and Live Command Preview verified. |
 | **Milestone 4:** Queue Engine, Persistence & Queue Window | ✅ Done | 2026-11-19 | Sequential `QueueManager`, `queue.json` persistence, HandBrake-style idle/edit/clear-all, and multi-window Queue UI. |
-| **Milestone 5:** Presets & Polish | ⏳ Pending | — | |
+| **Milestone 5:** Presets & Polish | ✅ Done | 2026-11-19 | Versioned `system_presets.json`, `PresetStore`, Save/Update/Delete/Export/Import UI, and Tauri bundler config. |
 
 ---
 
@@ -118,13 +118,16 @@
 **Goal:** HandBrake-style Presets system, UX polish, and cross-platform packaging.
 
 ### Tasks
-- [ ] Implement `PresetStore` in Rust (`presets.json` persistence) with future-ready `stream_rules` schema placeholder.
-- [ ] Add built-in default presets (*Best Quality*, *MP4 Compatible*, *Audio Only MP3*, *Multi-Audio MKV*).
-- [ ] Build Preset selector + Save/Update/Delete Preset UI in the Main Window top bar.
+- [x] Create bundled `src-tauri/resources/system_presets.json` (with top-level `version` and initial system presets: *Best Quality*, *MP4 Compatible*, *Audio Only MP3*, *Multi-Audio MKV*).
+- [x] Implement `PresetStore` in Rust:
+  - [x] Seed/upgrade `app_data_dir/system_presets.json` on startup when missing or when bundled `version` is newer.
+  - [x] Persist custom user presets separately in `app_data_dir/presets.json` with future-ready `stream_rules` schema placeholder.
+  - [x] Support exporting user presets to a `.json` file and importing presets from a `.json` file.
+- [x] Build Preset selector + Save/Update/Delete + Export/Import Preset UI in the Main Window top bar.
 - [ ] End-to-end testing across macOS, Windows, and Linux (paths, process termination, binary updates, dark/light themes).
-- [ ] Configure Tauri bundler for release artifacts (`.dmg`/`.app`, `.msi`/`.exe`, `.AppImage`/`.deb`).
+- [x] Configure Tauri bundler for release artifacts (`.dmg`/`.app`, `.msi`/`.exe`, `.AppImage`/`.deb`).
 
 ### Verification
-- [ ] Saving and applying a custom preset restores all tab settings accurately.
+- [x] `PresetStore` unit tests pass (versioned `system_presets.json` seeding/upgrading, user preset CRUD, export/import roundtrip).
 - [ ] **Local (macOS):** Release `.dmg`/`.app` build launches and completes an end-to-end download.
 - [ ] **CI & Manual (Windows / Linux):** CI produces `.msi`/`.exe` and `.AppImage`/`.deb` artifacts cleanly, with manual smoke-testing on target OSes/VMs.

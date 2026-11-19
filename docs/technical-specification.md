@@ -154,13 +154,13 @@ A pure, deterministic Rust module (`command_builder.rs`) translates a `JobConfig
 
 ## 7. Presets
 
-* Stored as JSON files in `app_data_dir/presets.json`.
-* **Built-in Default Presets (read-only or resettable):**
-  * *Best Quality (Auto)*
-  * *MP4 Compatible (H.264/AAC)*
-  * *Audio Only (MP3)*
-  * *Multi-Audio MKV (Subs + Metadata)*
-* **Custom Presets:** Users can save current tab configurations (Format/Post-Processing, Subtitles, Metadata & Extras, Network & Auth, Advanced) as a named preset, update, or delete it.
+* **System Presets (`system_presets.json`):**
+  * Bundled in `src-tauri/resources/system_presets.json` with a top-level integer `version` field and `presets` array (each with `id`, `name`, `category`, `config`, and `stream_rules`).
+  * On startup, if `app_data_dir/system_presets.json` is missing—or has a lower `version` than the bundled copy—`PresetStore` installs/updates `app_data_dir/system_presets.json`. Keeping the runtime copy in `app_data_dir` allows future in-app preset updates without updating the signed application binary.
+  * Initial system presets: *Best Quality (Auto)*, *MP4 Compatible (H.264/AAC)*, *Audio Only (MP3)*, *Multi-Audio MKV (Subs + Metadata)*.
+* **Custom User Presets (`presets.json`):**
+  * Stored separately in `app_data_dir/presets.json` so updating `system_presets.json` never touches user presets.
+  * Users can save current tab configurations (Format/Post-Processing, Subtitles, Metadata & Extras, Network & Auth, Advanced) as a named preset, update, delete, **export** to a `.json` file, or **import** from a `.json` file (assigning fresh IDs / resolving name conflicts cleanly).
 * **Future-Ready Schema:** `Preset` includes an optional `stream_rules` object (e.g., `preferred_audio_langs`, `max_height`, `preferred_vcodec`) reserved for future automatic stream pre-selection.
 
 ---

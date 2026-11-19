@@ -208,3 +208,84 @@ export interface JobLogEvent {
   id: string;
   line: string;
 }
+
+export interface StreamRules {
+  preferred_audio_langs: string[];
+  max_height: number | null;
+  preferred_vcodec: string | null;
+}
+
+export interface PresetConfig {
+  merge_output_format: MergeOutputFormat;
+  extract_audio: boolean;
+  audio_format: AudioExtractFormat;
+  audio_quality: string;
+  remux_video: string;
+  recode_video: string;
+
+  sub_all: boolean;
+  sub_include_auto: boolean;
+  sub_embed: boolean;
+  sub_format: string;
+  sub_convert: string;
+
+  embed_metadata: boolean;
+  embed_thumbnail: boolean;
+  embed_chapters: boolean;
+  sponsorblock_mode: SponsorBlockMode;
+  sponsorblock_categories: string[];
+
+  cookies_mode: CookiesMode;
+  cookies_browser: string;
+  cookies_file: string;
+  proxy: string;
+  limit_rate: string;
+  concurrent_fragments: number | null;
+
+  extra_args: string;
+}
+
+export interface Preset {
+  id: string;
+  name: string;
+  category: string;
+  built_in: boolean;
+  config: PresetConfig;
+  stream_rules: StreamRules | null;
+}
+
+export function jobConfigToPresetConfig(job: JobConfig): PresetConfig {
+  return {
+    merge_output_format: job.merge_output_format,
+    extract_audio: job.extract_audio,
+    audio_format: job.audio_format,
+    audio_quality: job.audio_quality,
+    remux_video: job.remux_video,
+    recode_video: job.recode_video,
+    sub_all: job.sub_all,
+    sub_include_auto: job.sub_include_auto,
+    sub_embed: job.sub_embed,
+    sub_format: job.sub_format,
+    sub_convert: job.sub_convert,
+    embed_metadata: job.embed_metadata,
+    embed_thumbnail: job.embed_thumbnail,
+    embed_chapters: job.embed_chapters,
+    sponsorblock_mode: job.sponsorblock_mode,
+    sponsorblock_categories: [...job.sponsorblock_categories],
+    cookies_mode: job.cookies_mode,
+    cookies_browser: job.cookies_browser,
+    cookies_file: job.cookies_file,
+    proxy: job.proxy,
+    limit_rate: job.limit_rate,
+    concurrent_fragments: job.concurrent_fragments,
+    extra_args: job.extra_args,
+  };
+}
+
+export function applyPresetToJobConfig(preset: Preset, current: JobConfig): JobConfig {
+  return {
+    ...current,
+    ...preset.config,
+    sponsorblock_categories: [...preset.config.sponsorblock_categories],
+  };
+}

@@ -4,6 +4,7 @@ use crate::binary_manager::{
     self, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
 };
 use crate::command_builder::{self, JobConfig};
+use crate::preset_store::{self, Preset, PresetConfig};
 use crate::queue_manager::{QueueJob, QueueManager, QueueSnapshot};
 use crate::settings::{self, AppSettings};
 use serde::Serialize;
@@ -218,4 +219,38 @@ pub fn reveal_in_file_manager(path: String) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[tauri::command]
+pub fn list_presets(paths: State<'_, AppPaths>) -> Result<Vec<Preset>, String> {
+    preset_store::list_presets(&paths)
+}
+
+#[tauri::command]
+pub fn save_user_preset(
+    paths: State<'_, AppPaths>,
+    name: String,
+    category: Option<String>,
+    config: PresetConfig,
+    existing_id: Option<String>,
+) -> Result<Preset, String> {
+    preset_store::save_user_preset(&paths, name, category, config, existing_id)
+}
+
+#[tauri::command]
+pub fn delete_user_preset(paths: State<'_, AppPaths>, id: String) -> Result<(), String> {
+    preset_store::delete_user_preset(&paths, &id)
+}
+
+#[tauri::command]
+pub fn export_user_presets(paths: State<'_, AppPaths>, export_path: String) -> Result<usize, String> {
+    preset_store::export_user_presets(&paths, &PathBuf::from(export_path.trim()))
+}
+
+#[tauri::command]
+pub fn import_user_presets(
+    paths: State<'_, AppPaths>,
+    import_path: String,
+) -> Result<Vec<Preset>, String> {
+    preset_store::import_user_presets(&paths, &PathBuf::from(import_path.trim()))
 }

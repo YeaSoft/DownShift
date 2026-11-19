@@ -3,6 +3,7 @@ pub mod app_paths;
 pub mod binary_manager;
 pub mod command_builder;
 pub mod commands;
+pub mod preset_store;
 pub mod queue_manager;
 pub mod settings;
 
@@ -24,6 +25,7 @@ pub fn run() {
             paths
                 .ensure_dirs()
                 .expect("failed to initialize app data directories");
+            let _ = preset_store::ensure_system_presets(&paths);
 
             let queue_manager = QueueManager::new(paths.clone());
             queue_manager.spawn_worker(app.handle().clone());
@@ -57,6 +59,11 @@ pub fn run() {
             commands::edit_queue_job,
             commands::open_queue_window,
             commands::reveal_in_file_manager,
+            commands::list_presets,
+            commands::save_user_preset,
+            commands::delete_user_preset,
+            commands::export_user_presets,
+            commands::import_user_presets,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

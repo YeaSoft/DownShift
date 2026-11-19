@@ -7,6 +7,7 @@ pub struct AppPaths {
     pub base_dir: PathBuf,
     pub bin_dir: PathBuf,
     pub settings_file: PathBuf,
+    pub system_presets_file: PathBuf,
     pub presets_file: PathBuf,
     pub queue_file: PathBuf,
 }
@@ -16,6 +17,7 @@ impl AppPaths {
     pub fn from_base(base_dir: PathBuf) -> Self {
         let bin_dir = base_dir.join("bin");
         let settings_file = base_dir.join("settings.json");
+        let system_presets_file = base_dir.join("system_presets.json");
         let presets_file = base_dir.join("presets.json");
         let queue_file = base_dir.join("queue.json");
 
@@ -23,6 +25,7 @@ impl AppPaths {
             base_dir,
             bin_dir,
             settings_file,
+            system_presets_file,
             presets_file,
             queue_file,
         }

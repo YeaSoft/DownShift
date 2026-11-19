@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   AppSettings,
   BinaryStatus,
@@ -8,6 +8,8 @@ import type {
   JobConfig,
   LatestReleaseInfo,
   MediaInfo,
+  Preset,
+  PresetConfig,
   QueueJob,
   QueueSnapshot,
 } from "./types";
@@ -140,4 +142,51 @@ export async function openQueueWindow(): Promise<void> {
 
 export async function revealInFileManager(path: string): Promise<void> {
   return invoke("reveal_in_file_manager", { path });
+}
+
+export async function listPresets(): Promise<Preset[]> {
+  return invoke<Preset[]>("list_presets");
+}
+
+export async function saveUserPreset(
+  name: string,
+  category: string | null,
+  config: PresetConfig,
+  existingId: string | null
+): Promise<Preset> {
+  return invoke<Preset>("save_user_preset", {
+    name,
+    category,
+    config,
+    existingId,
+  });
+}
+
+export async function deleteUserPreset(id: string): Promise<void> {
+  return invoke("delete_user_preset", { id });
+}
+
+export async function exportUserPresets(exportPath: string): Promise<number> {
+  return invoke<number>("export_user_presets", { exportPath });
+}
+
+export async function importUserPresets(importPath: string): Promise<Preset[]> {
+  return invoke<Preset[]>("import_user_presets", { importPath });
+}
+
+export async function pickSaveJsonFile(defaultName = "project-y-presets.json"): Promise<string | null> {
+  const result = await save({
+    defaultPath: defaultName,
+    filters: [{ name: "JSON Presets", extensions: ["json"] }],
+  });
+  return typeof result === "string" ? result : null;
+}
+
+export async function pickOpenJsonFile(): Promise<string | null> {
+  const result = await open({
+    directory: false,
+    multiple: false,
+    filters: [{ name: "JSON Presets", extensions: ["json"] }],
+  });
+  return typeof result === "string" ? result : null;
 }
