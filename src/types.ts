@@ -75,11 +75,89 @@ export interface MediaInfo {
   chapter_count: number;
 }
 
+export type MergeOutputFormat = "auto" | "mp4" | "mkv" | "webm";
+export type AudioExtractFormat = "mp3" | "m4a" | "flac" | "opus" | "wav";
+export type SponsorBlockMode = "off" | "mark" | "remove";
+export type CookiesMode = "none" | "browser" | "file";
+
 export interface JobConfig {
+  // Streams / Summary
   url: string;
   output_dir: string;
   filename: string;
   selected_combined_id: string | null;
   selected_video_id: string | null;
   selected_audio_ids: string[];
+
+  // Format / Post-Processing
+  merge_output_format: MergeOutputFormat;
+  extract_audio: boolean;
+  audio_format: AudioExtractFormat;
+  audio_quality: string;
+  remux_video: string;
+  recode_video: string;
+
+  // Subtitles
+  sub_all: boolean;
+  sub_include_auto: boolean;
+  sub_langs: string[];
+  sub_embed: boolean;
+  sub_format: string;
+
+  // Metadata & Extras
+  embed_metadata: boolean;
+  embed_thumbnail: boolean;
+  embed_chapters: boolean;
+  sponsorblock_mode: SponsorBlockMode;
+  sponsorblock_categories: string[];
+
+  // Network & Auth
+  cookies_mode: CookiesMode;
+  cookies_browser: string;
+  cookies_file: string;
+  proxy: string;
+  limit_rate: string;
+  concurrent_fragments: number | null;
+
+  // Advanced
+  extra_args: string;
+}
+
+export interface CommandPreview {
+  args: string[];
+  formatted: string;
+}
+
+export function createDefaultJobConfig(outputDir = ""): JobConfig {
+  return {
+    url: "",
+    output_dir: outputDir,
+    filename: "",
+    selected_combined_id: null,
+    selected_video_id: null,
+    selected_audio_ids: [],
+    merge_output_format: "auto",
+    extract_audio: false,
+    audio_format: "mp3",
+    audio_quality: "",
+    remux_video: "",
+    recode_video: "",
+    sub_all: false,
+    sub_include_auto: false,
+    sub_langs: [],
+    sub_embed: true,
+    sub_format: "srt",
+    embed_metadata: true,
+    embed_thumbnail: false,
+    embed_chapters: true,
+    sponsorblock_mode: "off",
+    sponsorblock_categories: [],
+    cookies_mode: "none",
+    cookies_browser: "chrome",
+    cookies_file: "",
+    proxy: "",
+    limit_rate: "",
+    concurrent_fragments: null,
+    extra_args: "",
+  };
 }

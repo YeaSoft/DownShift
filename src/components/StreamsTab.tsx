@@ -1,12 +1,12 @@
 import { FolderOpen, Layers } from "lucide-react";
 import { pickDirectory } from "../api";
-import type { JobConfig, MediaInfo, StreamFormat } from "../types";
+import type { CommandPreview, JobConfig, MediaInfo, StreamFormat } from "../types";
 import { formatBytes } from "../utils/format";
 
 interface StreamsTabProps {
   media: MediaInfo;
   config: JobConfig;
-  commandPreview: string[];
+  commandPreview: CommandPreview | null;
   onChange: (updater: (prev: JobConfig) => JobConfig) => void;
 }
 
@@ -216,7 +216,7 @@ export function StreamsTab({
           <span>yt-dlp args:</span>
         </div>
         <code className="command-strip-code">
-          yt-dlp {commandPreview.join(" ")}
+          {commandPreview?.formatted ?? "yt-dlp ..."}
         </code>
       </section>
     </div>

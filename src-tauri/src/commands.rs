@@ -4,6 +4,13 @@ use crate::binary_manager::{
     self, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
 };
 use crate::command_builder::{self, JobConfig};
+use serde::Serialize;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CommandPreview {
+    pub args: Vec<String>,
+    pub formatted: String,
+}
 use crate::settings::{self, AppSettings};
 use std::path::PathBuf;
 use tauri::State;
@@ -60,8 +67,10 @@ pub async fn analyze_url(paths: State<'_, AppPaths>, url: String) -> Result<Medi
 }
 
 #[tauri::command]
-pub fn preview_command(config: JobConfig) -> Vec<String> {
-    command_builder::build_yt_dlp_args(&config)
+pub fn preview_command(config: JobConfig) -> Result<CommandPreview, String> {
+    let args = command_builder::build_yt_dlp_args_checked(&config)?;
+    let formatted = command_builder::format_shell_command(&args);
+    Ok(CommandPreview { args, formatted })
 }
 
 #[tauri::command]

@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | **Milestone 1:** Project Scaffolding & Binary Management | ✅ Done | 2026-11-19 | Local macOS build & tests passed; CI workflow added (runs on push). |
 | **Milestone 2:** URL Analysis & Streams / Summary Tab | ✅ Done | 2026-11-19 | `Analyzer`, `CommandBuilder`, Open Source modal, URL drag-and-drop, and multi-audio Streams tab verified. |
-| **Milestone 3:** Configuration Tabs & Live Command Preview | ⏳ Pending | — | |
+| **Milestone 3:** Configuration Tabs & Live Command Preview | ✅ Done | 2026-11-19 | All 6 tabs, expanded `JobConfig` & `CommandBuilder`, shell-safe extra args, and Live Command Preview verified. |
 | **Milestone 4:** Queue Engine, Persistence & Queue Window | ⏳ Pending | — | |
 | **Milestone 5:** Presets & Polish | ⏳ Pending | — | |
 
@@ -72,18 +72,18 @@
 **Goal:** Complete all HandBrake-style configuration tabs and deterministic CLI command generation.
 
 ### Tasks
-- [ ] Expand `JobConfig` data model and `CommandBuilder` in Rust to cover:
-  - [ ] **Format / Post-Processing:** Merge container (`mp4`/`mkv`/`webm`), audio-only extraction (`-x`), remux/recode.
-  - [ ] **Subtitles:** "Select All Subtitles" (`--all-subs`), include auto-generated (`--write-auto-subs`), per-language checkboxes (`--sub-langs`), embed vs. external files.
-  - [ ] **Metadata & Extras:** Embed metadata, thumbnail, chapters, SponsorBlock mark/remove categories.
-  - [ ] **Network & Auth:** Cookies from browser/file, proxy, rate limit, concurrent fragments (`-N`).
-  - [ ] **Advanced:** Custom extra CLI flags (safe arg splitting) + **Live Command Preview** with Copy button.
-- [ ] Build the corresponding 5 frontend tabs and bind them to `JobConfig` state.
-- [ ] Add unit tests for `CommandBuilder` covering multi-audio, all-subs, audio-only, SponsorBlock, and custom flags.
+- [x] Expand `JobConfig` data model and `CommandBuilder` in Rust to cover:
+  - [x] **Format / Post-Processing:** Merge container (`mp4`/`mkv`/`webm`), audio-only extraction (`-x`), remux/recode.
+  - [x] **Subtitles:** "Select All Subtitles" (`--all-subs`), include auto-generated (`--write-auto-subs`), per-language checkboxes (`--sub-langs`), embed vs. external files.
+  - [x] **Metadata & Extras:** Embed metadata, thumbnail, chapters, SponsorBlock mark/remove categories.
+  - [x] **Network & Auth:** Cookies from browser/file, proxy, rate limit, concurrent fragments (`-N`).
+  - [x] **Advanced:** Custom extra CLI flags (safe arg splitting) + **Live Command Preview** with Copy button.
+- [x] Build the corresponding 5 frontend tabs and bind them to `JobConfig` state.
+- [x] Add unit tests for `CommandBuilder` covering multi-audio, all-subs, audio-only, SponsorBlock, and custom flags.
 
 ### Verification
-- [ ] Changing options in any tab immediately updates the **Live Command Preview** in the Advanced tab.
-- [ ] All `CommandBuilder` unit tests pass.
+- [x] Changing options in any tab immediately updates the **Live Command Preview** in the Advanced tab.
+- [x] All `CommandBuilder` unit tests pass.
 
 ---
 

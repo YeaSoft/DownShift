@@ -19,15 +19,22 @@ import {
   previewCommand,
   readClipboardText,
 } from "./api";
+import { AdvancedTab } from "./components/AdvancedTab";
+import { FormatTab } from "./components/FormatTab";
+import { MetadataTab } from "./components/MetadataTab";
+import { NetworkTab } from "./components/NetworkTab";
 import { OpenSourceModal } from "./components/OpenSourceModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { SourceHeader } from "./components/SourceHeader";
 import { StreamsTab } from "./components/StreamsTab";
-import type {
-  AppSettings,
-  CombinedBinaryStatuses,
-  JobConfig,
-  MediaInfo,
+import { SubtitlesTab } from "./components/SubtitlesTab";
+import {
+  createDefaultJobConfig,
+  type AppSettings,
+  type CombinedBinaryStatuses,
+  type CommandPreview,
+  type JobConfig,
+  type MediaInfo,
 } from "./types";
 import { extractDroppedUrl, isValidHttpUrl } from "./utils/format";
 import { applyTheme } from "./utils/theme";
@@ -40,13 +47,13 @@ type TabId =
   | "network"
   | "advanced";
 
-const TABS: { id: TabId; label: string; enabled: boolean }[] = [
-  { id: "streams", label: "Streams / Summary", enabled: true },
-  { id: "format", label: "Format / Post-Processing", enabled: false },
-  { id: "subtitles", label: "Subtitles", enabled: false },
-  { id: "metadata", label: "Metadata & Extras", enabled: false },
-  { id: "network", label: "Network & Auth", enabled: false },
-  { id: "advanced", label: "Advanced", enabled: false },
+const TABS: { id: TabId; label: string }[] = [
+  { id: "streams", label: "Streams / Summary" },
+  { id: "format", label: "Format / Post-Processing" },
+  { id: "subtitles", label: "Subtitles" },
+  { id: "metadata", label: "Metadata & Extras" },
+  { id: "network", label: "Network & Auth" },
+  { id: "advanced", label: "Advanced" },
 ];
 
 export function App() {
@@ -63,15 +70,9 @@ export function App() {
   const [clipboardUrl, setClipboardUrl] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabId>("streams");
-  const [jobConfig, setJobConfig] = useState<JobConfig>({
-    url: "",
-    output_dir: "",
-    filename: "",
-    selected_combined_id: null,
-    selected_video_id: null,
-    selected_audio_ids: [],
-  });
-  const [commandPreview, setCommandPreview] = useState<string[]>([]);
+  const [jobConfig, setJobConfig] = useState<JobConfig>(() => createDefaultJobConfig());
+  const [commandPreview, setCommandPreview] = useState<CommandPreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const refreshStatuses = useCallback(async () => {
     const next = await getBinaryStatuses();
@@ -149,16 +150,22 @@ export function App() {
 
   useEffect(() => {
     if (!media) {
-      setCommandPreview([]);
+      setCommandPreview(null);
+      setPreviewError(null);
       return;
     }
     let cancelled = false;
     previewCommand(jobConfig)
-      .then((args) => {
-        if (!cancelled) setCommandPreview(args);
+      .then((res) => {
+        if (!cancelled) {
+          setCommandPreview(res);
+          setPreviewError(null);
+        }
       })
-      .catch(() => {
-        // Ignore transient preview errors
+      .catch((err) => {
+        if (!cancelled) {
+          setPreviewError(err instanceof Error ? err.message : String(err));
+        }
       });
     return () => {
       cancelled = true;
@@ -172,14 +179,16 @@ export function App() {
       try {
         const info = await analyzeUrl(url);
         setMedia(info);
-        // Reset source-specific state while preserving general settings (like output_dir)
+        // Reset source-specific state while preserving general/preset settings
         setJobConfig((prev) => ({
+          ...prev,
           url: info.webpage_url || url,
           output_dir: prev.output_dir || settings?.default_output_dir || "",
           filename: info.suggested_filename,
           selected_combined_id: null,
           selected_video_id: null,
           selected_audio_ids: [],
+          sub_langs: [],
         }));
         setActiveTab("streams");
         setOpenSourceOpen(false);
@@ -388,9 +397,7 @@ export function App() {
               <button
                 key={tab.id}
                 className={`tab-btn ${activeTab === tab.id ? "active" : ""}`}
-                disabled={!tab.enabled}
                 onClick={() => setActiveTab(tab.id)}
-                title={tab.enabled ? tab.label : "Coming in Milestone 3"}
               >
                 {tab.label}
               </button>
@@ -403,6 +410,30 @@ export function App() {
                 media={media}
                 config={jobConfig}
                 commandPreview={commandPreview}
+                onChange={setJobConfig}
+              />
+            )}
+            {activeTab === "format" && (
+              <FormatTab config={jobConfig} onChange={setJobConfig} />
+            )}
+            {activeTab === "subtitles" && (
+              <SubtitlesTab
+                media={media}
+                config={jobConfig}
+                onChange={setJobConfig}
+              />
+            )}
+            {activeTab === "metadata" && (
+              <MetadataTab config={jobConfig} onChange={setJobConfig} />
+            )}
+            {activeTab === "network" && (
+              <NetworkTab config={jobConfig} onChange={setJobConfig} />
+            )}
+            {activeTab === "advanced" && (
+              <AdvancedTab
+                config={jobConfig}
+                preview={commandPreview}
+                previewError={previewError}
                 onChange={setJobConfig}
               />
             )}

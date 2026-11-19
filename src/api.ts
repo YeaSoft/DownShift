@@ -4,6 +4,7 @@ import type {
   AppSettings,
   BinaryStatus,
   CombinedBinaryStatuses,
+  CommandPreview,
   JobConfig,
   LatestReleaseInfo,
   MediaInfo,
@@ -62,8 +63,8 @@ export async function analyzeUrl(url: string): Promise<MediaInfo> {
   return invoke<MediaInfo>("analyze_url", { url });
 }
 
-export async function previewCommand(config: JobConfig): Promise<string[]> {
-  return invoke<string[]>("preview_command", { config });
+export async function previewCommand(config: JobConfig): Promise<CommandPreview> {
+  return invoke<CommandPreview>("preview_command", { config });
 }
 
 export async function readClipboardText(): Promise<string> {
