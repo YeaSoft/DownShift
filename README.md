@@ -32,7 +32,7 @@
 ## Installation & First Run
 
 1. Download the installer for your platform from **GitHub Releases**:
-   * **macOS (Universal):** `.dmg`
+   * **macOS:** `.dmg` (Apple Silicon `aarch64` or Intel `x64`)
    * **Windows:** `.msi` or `.exe`
    * **Linux:** `.AppImage` or `.deb`
 2. **macOS Gatekeeper Note:** Alpha builds are ad-hoc signed (not notarized with an Apple Developer ID). On first launch, macOS may block the app—open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -cr /Applications/DownShift.app` in Terminal).
