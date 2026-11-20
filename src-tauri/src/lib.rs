@@ -32,6 +32,48 @@ pub fn run() {
 
             app.manage(paths);
             app.manage(queue_manager);
+
+            #[cfg(target_os = "macos")]
+            {
+                use tauri::menu::{AboutMetadata, MenuBuilder, PredefinedMenuItem, SubmenuBuilder};
+                let about = AboutMetadata {
+                    name: Some("DownShift".to_string()),
+                    version: Some(app.package_info().version.to_string()),
+                    copyright: Some("Copyright © 2026 YeaSoft Int'l - Leo Moll".to_string()),
+                    ..Default::default()
+                };
+                let app_menu = SubmenuBuilder::new(app, "DownShift")
+                    .item(&PredefinedMenuItem::about(app, Some("About DownShift"), Some(about))?)
+                    .separator()
+                    .services()
+                    .separator()
+                    .hide()
+                    .hide_others()
+                    .show_all()
+                    .separator()
+                    .quit()
+                    .build()?;
+                let edit_menu = SubmenuBuilder::new(app, "Edit")
+                    .undo()
+                    .redo()
+                    .separator()
+                    .cut()
+                    .copy()
+                    .paste()
+                    .select_all()
+                    .build()?;
+                let window_menu = SubmenuBuilder::new(app, "Window")
+                    .minimize()
+                    .close_window()
+                    .build()?;
+                let menu = MenuBuilder::new(app)
+                    .item(&app_menu)
+                    .item(&edit_menu)
+                    .item(&window_menu)
+                    .build()?;
+                app.set_menu(menu)?;
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

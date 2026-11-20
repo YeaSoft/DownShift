@@ -28,6 +28,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "copyright": "Copyright © 2026 YeaSoft Int'l - Leo Moll",
     "resources": [
       "resources/system_presets.json"
     ],
