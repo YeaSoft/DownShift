@@ -29,6 +29,9 @@
     "active": true,
     "targets": "all",
     "copyright": "Copyright © 2026 YeaSoft Int'l - Leo Moll",
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "resources": [
       "resources/system_presets.json"
     ],
