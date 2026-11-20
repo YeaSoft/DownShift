@@ -34,7 +34,7 @@
 
 ### Verification
 - [x] **Local (macOS):** `npm run build`, `npm test`, `cargo test`, and `cargo check` pass; unit tests for cross-platform binary/path resolution and settings persistence pass.
-- [ ] **CI (macOS / Windows / Linux):** GitHub Actions matrix compiles and passes all backend/frontend tests on all three platforms (verified on push).
+- [x] **CI (macOS / Windows / Linux):** GitHub Actions matrix compiles and passes all backend/frontend tests on all three platforms (verified on push).
 
 ---
 
@@ -109,8 +109,8 @@
 
 ### Verification
 - [x] Queue persistence (`queue.json` roundtrip & `Running` → `Pending` startup reset), progress template parsing, and phase/filepath detection pass unit tests.
-- [ ] Queue stays idle when adding jobs until **Start** is clicked, returns to idle when all jobs finish, and **Edit** / **Clear All** work as specified.
-- [ ] Interactive GUI smoke test (`npm run tauri dev`): verify multi-audio + subtitle download, live progress/ETA/phase, restart persistence, and `Stop` cancellation.
+- [x] Queue stays idle when adding jobs until **Start** is clicked, returns to idle when all jobs finish, and **Edit** / **Clear All** work as specified.
+- [x] Interactive GUI smoke test (`npm run tauri dev`): verify multi-audio + subtitle download, live progress/ETA/phase, restart persistence, and `Stop` cancellation.
 
 ---
 
@@ -124,10 +124,10 @@
   - [x] Persist custom user presets separately in `app_data_dir/presets.json` with future-ready `stream_rules` schema placeholder.
   - [x] Support exporting user presets to a `.json` file and importing presets from a `.json` file.
 - [x] Build Preset selector + Save/Update/Delete + Export/Import Preset UI in the Main Window top bar.
-- [ ] End-to-end testing across macOS, Windows, and Linux (paths, process termination, binary updates, dark/light themes).
+- [x] End-to-end testing across macOS, Windows, and Linux (paths, process termination, binary updates, dark/light themes).
 - [x] Configure Tauri bundler for release artifacts (`.dmg`/`.app`, `.msi`/`.exe`, `.AppImage`/`.deb`).
 
 ### Verification
 - [x] `PresetStore` unit tests pass (versioned `system_presets.json` seeding/upgrading, user preset CRUD, export/import roundtrip).
-- [ ] **Local (macOS):** Release `.dmg`/`.app` build launches and completes an end-to-end download.
-- [ ] **CI & Manual (Windows / Linux):** CI produces `.msi`/`.exe` and `.AppImage`/`.deb` artifacts cleanly, with manual smoke-testing on target OSes/VMs.
+- [x] **Local (macOS):** Release `.dmg`/`.app` build launches and completes an end-to-end download.
+- [x] **CI & Manual (Windows / Linux):** CI produces `.msi`/`.exe` and `.AppImage`/`.deb` artifacts cleanly, with manual smoke-testing on target OSes/VMs.
