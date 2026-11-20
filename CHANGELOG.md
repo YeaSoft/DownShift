@@ -5,7 +5,7 @@ All notable changes to `DownShift` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - 2026-11-19
+## [0.1.0] - 2026-11-20
 
 ### Added
 * **Project Scaffolding & Binary Management (Milestone 1):**
@@ -22,5 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   * `QueueManager` with atomic `queue.json` persistence, startup `Running -> Pending` reset, HandBrake-style **Not Running** default/auto-idle state, throttled ETA/speed updates, and process-tree cancellation on Stop or app exit.
   * Dedicated `QueueWindow` with Start/Pause/Stop, pointer drag-and-drop grip reordering, Edit (restore job to Main Window), Retry, Clear Finished/All, Reveal in Finder/Explorer, Command Line inspector, and live Activity Log viewer.
 * **Versioned Presets & Export/Import (Milestone 5):**
-  * Bundled versioned `system_presets.json` with automatic version-based upgrades and separate user `presets.json` storage.
+  * Bundled versioned `system_presets.json` (v2, including `--remux-video mkv` for single-stream MKV output) with automatic version-based upgrades and separate user `presets.json` storage.
   * `PresetBar` UI for selecting, saving, updating, deleting, exporting, and importing `.json` presets.
+* **Branding, Packaging & CI/Release:**
+  * Official **DownShift** branding (`com.yeasoft.downshift`), custom gear-shift application icon set, and macOS About box copyright metadata.
+  * Ad-hoc macOS code signing (`signingIdentity: "-"`) and cross-platform GitHub Actions release workflow (`.github/workflows/release.yml`) for Universal macOS, Windows, and Linux bundles.
