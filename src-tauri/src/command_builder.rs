@@ -451,6 +451,10 @@ mod tests {
         cfg.selected_combined_id = Some("22".to_string());
 
         let args = build_yt_dlp_args_checked(&cfg).unwrap();
+        let expected_output = PathBuf::from(&cfg.output_dir)
+            .join("My Video.%(ext)s")
+            .to_string_lossy()
+            .into_owned();
         assert_eq!(
             args,
             vec![
@@ -458,7 +462,7 @@ mod tests {
                 "-f",
                 "22",
                 "-o",
-                "/tmp/out/My Video.%(ext)s",
+                expected_output.as_str(),
                 "https://youtu.be/HciQuGyjL9I"
             ]
         );
@@ -474,6 +478,10 @@ mod tests {
         cfg.merge_output_format = MergeOutputFormat::Mkv;
 
         let args = build_yt_dlp_args_checked(&cfg).unwrap();
+        let expected_output = PathBuf::from(&cfg.output_dir)
+            .join("KI Doku.%(ext)s")
+            .to_string_lossy()
+            .into_owned();
         assert_eq!(
             args,
             vec![
@@ -484,7 +492,7 @@ mod tests {
                 "--merge-output-format",
                 "mkv",
                 "-o",
-                "/tmp/out/KI Doku.%(ext)s",
+                expected_output.as_str(),
                 "https://www.arte.tv/de/videos/128061-000-A/"
             ]
         );

@@ -1,1 +1,0 @@
-{"default":{"identifier":"default","description":"Default capabilities for DownShift main and queue windows","local":true,"windows":["main","queue"],"permissions":["core:default","dialog:default","dialog:allow-open","dialog:allow-save"]}}
