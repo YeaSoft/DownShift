@@ -251,14 +251,87 @@ export function QueueWindow() {
             snapshot.jobs.map((job) => {
               const isSelected = selectedJob?.id === job.id;
               const isPending = job.status === "pending";
+              const isRunning = job.status === "running";
               const isDragging = draggedId === job.id;
               const isDragTarget = dragOverId === job.id && draggedId !== job.id;
+
+              const actionButtons = (
+                <div
+                  className="queue-item-actions"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {isPending && (
+                    <>
+                      <button
+                        className="icon-btn"
+                        title="Move Up"
+                        onClick={() => void moveQueueJob(job.id, -1)}
+                      >
+                        <ArrowUp size={14} />
+                      </button>
+                      <button
+                        className="icon-btn"
+                        title="Move Down"
+                        onClick={() => void moveQueueJob(job.id, 1)}
+                      >
+                        <ArrowDown size={14} />
+                      </button>
+                    </>
+                  )}
+
+                  {(job.status === "failed" || job.status === "cancelled") && (
+                    <button
+                      className="icon-btn"
+                      title="Retry"
+                      onClick={() => void retryQueueJob(job.id)}
+                    >
+                      <RotateCcw size={14} />
+                    </button>
+                  )}
+
+                  {job.status === "completed" && (
+                    <button
+                      className="icon-btn"
+                      title="Reveal in Finder / Explorer"
+                      onClick={() =>
+                        void revealInFileManager(
+                          job.final_file_path ?? job.output_path
+                        )
+                      }
+                    >
+                      <FolderOpen size={14} />
+                    </button>
+                  )}
+
+                  {!isRunning && (
+                    <>
+                      <button
+                        className="icon-btn"
+                        title="Edit in Main Window"
+                        onClick={() => void editQueueJob(job.id)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        className="icon-btn"
+                        title="Remove"
+                        onClick={() => void removeQueueJob(job.id)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+
               return (
                 <div
                   key={job.id}
                   data-queue-job-id={job.id}
                   data-queue-pending={isPending ? "true" : "false"}
-                  className={`queue-item queue-item-row ${isSelected ? "selected" : ""} ${
+                  className={`queue-item queue-item-row ${
+                    isRunning ? "queue-item-active" : "queue-item-compact"
+                  } ${isSelected ? "selected" : ""} ${
                     isDragging ? "dragging" : ""
                   } ${isDragTarget ? "drag-target" : ""}`}
                   onClick={() => setSelectedId(job.id)}
@@ -277,105 +350,50 @@ export function QueueWindow() {
                       setDragPos({ x: e.clientX, y: e.clientY });
                     }}
                   >
-                    <GripVertical size={16} />
+                    <GripVertical size={15} />
                   </div>
 
-                  <div className="queue-item-body">
-                    <div className="queue-item-top">
-                      <strong className="queue-item-title" title={job.title}>
-                        {job.title}
-                      </strong>
-                      <span className={`badge status-badge-${job.status}`}>
-                        {job.status}
-                      </span>
-                    </div>
+                  {isRunning ? (
+                    <div className="queue-item-body">
+                      <div className="queue-item-top">
+                        <strong className="queue-item-title" title={job.title}>
+                          {job.title}
+                        </strong>
+                        <span className={`badge status-badge-${job.status}`}>
+                          {job.status}
+                        </span>
+                      </div>
 
-                    <div className="progress-track">
-                      <div
-                        className="progress-fill"
-                        style={{ width: `${job.progress_percent}%` }}
-                      />
-                    </div>
+                      <div className="progress-track">
+                        <div
+                          className="progress-fill"
+                          style={{ width: `${job.progress_percent}%` }}
+                        />
+                      </div>
 
-                    <div className="queue-item-meta">
-                      <span>
-                        {job.phase ?? job.status} • {job.progress_percent.toFixed(1)}%
-                        {job.speed ? ` • ${job.speed}` : ""}
-                        {job.eta ? ` • ETA ${job.eta}` : ""}
-                      </span>
-
-                      <div
-                        className="queue-item-actions"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {job.status === "pending" && (
-                          <>
-                            <button
-                              className="icon-btn"
-                              title="Move Up"
-                              onClick={() => void moveQueueJob(job.id, -1)}
-                            >
-                              <ArrowUp size={14} />
-                            </button>
-                            <button
-                              className="icon-btn"
-                              title="Move Down"
-                              onClick={() => void moveQueueJob(job.id, 1)}
-                            >
-                              <ArrowDown size={14} />
-                            </button>
-                          </>
-                        )}
-
-                        {(job.status === "failed" || job.status === "cancelled") && (
-                          <button
-                            className="icon-btn"
-                            title="Retry"
-                            onClick={() => void retryQueueJob(job.id)}
-                          >
-                            <RotateCcw size={14} />
-                          </button>
-                        )}
-
-                        {job.status === "completed" && (
-                          <button
-                            className="icon-btn"
-                            title="Reveal in Finder / Explorer"
-                            onClick={() =>
-                              void revealInFileManager(
-                                job.final_file_path ?? job.output_path
-                              )
-                            }
-                          >
-                            <FolderOpen size={14} />
-                          </button>
-                        )}
-
-                        {job.status !== "running" && (
-                          <>
-                            <button
-                              className="icon-btn"
-                              title="Edit in Main Window"
-                              onClick={() => void editQueueJob(job.id)}
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
-                              className="icon-btn"
-                              title="Remove"
-                              onClick={() => void removeQueueJob(job.id)}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </>
-                        )}
+                      <div className="queue-item-meta">
+                        <span>
+                          {job.phase ?? "Running"} • {job.progress_percent.toFixed(1)}%
+                          {job.speed ? ` • ${job.speed}` : ""}
+                          {job.eta ? ` • ETA ${job.eta}` : ""}
+                        </span>
+                        {actionButtons}
                       </div>
                     </div>
-
-                    {job.error_message && (
-                      <div className="queue-item-error">{job.error_message}</div>
-                    )}
-                  </div>
+                  ) : (
+                    <div className="queue-item-compact-row">
+                      <span className="queue-item-title" title={job.title}>
+                        {job.title}
+                      </span>
+                      <span
+                        className={`badge status-badge-${job.status}`}
+                        title={job.error_message ?? undefined}
+                      >
+                        {job.status}
+                      </span>
+                      {actionButtons}
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -399,6 +417,11 @@ export function QueueWindow() {
           </div>
 
           <div className="queue-detail-body">
+            {selectedJob?.error_message && (
+              <div className="alert-error" style={{ marginBottom: 10 }}>
+                <span>{selectedJob.error_message}</span>
+              </div>
+            )}
             {!selectedJob ? (
               <p className="hint-text">Select a job to inspect its command and logs.</p>
             ) : detailTab === "command" ? (

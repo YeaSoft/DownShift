@@ -710,6 +710,28 @@ body,
   gap: 7px;
 }
 
+.queue-item-compact {
+  padding: 6px 10px;
+}
+
+.queue-item-active {
+  border-color: var(--accent);
+}
+
+.queue-item-compact-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.queue-item-compact-row .queue-item-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
 .queue-item-top {
   display: flex;
   justify-content: space-between;

@@ -5,6 +5,22 @@ All notable changes to `DownShift` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-30
+
+### Added
+* **Smart Binary Onboarding & Auto-Discovery:**
+  * Automatically searches `PATH` and OS-specific package manager locations (Homebrew/MacPorts on macOS, Linux system/Snap/Linuxbrew paths, WinGet/Scoop/Chocolatey on Windows) for `yt-dlp` and `ffmpeg` on startup without overwriting working user configs.
+  * Guided **Setup Modal** when either tool is missing, offering 1-click **Download Missing Tools** (switches missing tools to `Managed` and downloads them), plus an **Auto-Detect** button in Settings.
+* **Persistent Destination Bar:**
+  * Moved **Save As** (filename + resolved output extension hint badge) and **To** (output folder + **Browse**) out of `StreamsTab` into a persistent bar pinned below the configuration tabs across all tabs.
+
+### Changed
+* **Compact Queue Window Layout:**
+  * Non-running queue items (`pending`, `completed`, `failed`, `cancelled`) now render as compact single-line rows without a progress bar or `0.0% / speed / ETA` row; only the active `running` job expands to show the progress bar and live metrics.
+  * Error messages for `failed` jobs are shown in the bottom detail pane and status badge tooltip.
+* **macOS Managed FFmpeg:**
+  * Switched managed macOS `ffmpeg` downloads from retired `evermeet.cx` to native `arm64`/`amd64` static builds from `ffmpeg.martin-riedl.de`.
+
 ## [0.1.0] - 2026-11-20
 
 ### Added
