@@ -70,6 +70,11 @@ Configurable per binary (`yt-dlp` and `ffmpeg`) in **Settings**:
    * User specifies a path to an existing `yt-dlp` or `ffmpeg` executable (or resolves from `PATH`).
    * **Verify / Test** button runs `<binary> --version` and displays the detected version.
 
+### 3.2 Auto-Discovery & Onboarding
+* On startup, if either `yt-dlp` or `ffmpeg` is not yet configured/available, `DownShift` checks `PATH` and OS-specific well-known package manager locations (e.g., `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin` on macOS; `/usr/local/bin`, `/usr/bin`, `~/.local/bin`, `/snap/bin` on Linux; WinGet/Scoop/Chocolatey/standard `ffmpeg` folders on Windows) and verifies candidates with `--version` / `-version`.
+* Valid discovered binaries are automatically saved as `External` in `settings.json` without overwriting any existing working user configuration.
+* If either binary is still missing after auto-discovery, a **Setup Modal** appears immediately offering 1-click **"Download Missing Tools"** (switching missing tools to `Managed` and downloading them), **"Choose Manually..."** (Settings), or **"Skip for Now"**.
+
 ---
 
 ## 4. Source Analysis (`yt-dlp -j`)
@@ -104,7 +109,6 @@ Configurable per binary (`yt-dlp` and `ffmpeg`) in **Settings**:
 * **Source Header:** Thumbnail preview, video title, duration (`HH:MM:SS`), uploader, and source extractor badge.
 * **Tabs:**
   1. **Streams / Summary**
-     * Destination **Folder** picker + **Filename** edit field.
      * Stream table(s) with checkboxes:
        * Supports selecting **one combined stream**, OR **one video stream + one or more audio streams** (for multi-language tracks such as `arte.de` documentaries).
        * Displays: Format ID, Type (Video/Audio/Combined), Container (`ext`), Resolution/FPS, Video Codec, Audio Codec, Language, Bitrate, Approx. Size.
@@ -132,6 +136,10 @@ Configurable per binary (`yt-dlp` and `ffmpeg`) in **Settings**:
      * **Extra CLI Arguments** text field (parsed safely via shell-words splitting).
      * **Live Command Preview:** Read-only monospace view of the exact `yt-dlp` command and arguments generated from all current tab settings, with a **Copy** button.
 
+* **Persistent Destination Bar (Below Tabs):**
+  * Positioned directly underneath the tabbed panes (above the bottom status bar) so it remains visible across all tabs:
+    * **Save As** (destination filename edit field + resolved extension hint badge).
+    * **To** (output folder input + **Browse** button).
 * **Bottom Status Bar:** Displays active job name, progress bar (%), download speed, ETA, and current phase (`Idle`, `Downloading`, `Merging`, `Post-processing`).
 
 ---
@@ -203,8 +211,8 @@ interface QueueJob {
   * Adding a job via **Add to Queue** does not start the queue if it is not running.
   * Clicking **Start** (or **Resume Queue**) starts sequential processing; once all pending jobs finish, the queue automatically returns to **NOT RUNNING** so subsequent **Add to Queue** actions wait for the user to start the queue again.
 * **Queue Window Features:**
-  * Job list with status badge, title, progress bar, speed/ETA.
-  * **Actions:** Move Up / Move Down (for pending jobs), **Edit** (for non-running jobs: loads the job's `JobConfig` back into the Main Window and removes it from the queue), Remove, Retry (for failed/cancelled jobs), Clear Completed, **Clear All** (removes all non-running jobs), Pause/Resume Queue, **Reveal in Finder / Explorer** (for completed jobs).
+  * **Compact vs. Active Row Layout:** Non-running jobs (`pending`, `completed`, `failed`, `cancelled`) render as a single compact line (grip handle, title, status badge, inline actions—no progress bar or `0.0% / speed / ETA` line). Only the currently `running` job expands to show the progress bar and `Phase • % • Speed • ETA`. Error details for `failed` jobs are shown in the bottom detail pane and badge tooltip.
+  * **Actions:** Move Up / Move Down (for pending jobs), pointer drag-and-drop grip reordering, **Edit** (for non-running jobs: loads the job's `JobConfig` back into the Main Window and removes it from the queue), Remove, Retry (for failed/cancelled jobs), Clear Completed, **Clear All** (removes all non-running jobs), Pause/Resume Queue, **Reveal in Finder / Explorer** (for completed jobs).
   * **Inspect Command Line:** Selecting any job displays its exact `yt-dlp ...` command line with a Copy button.
   * **Activity Log:** Live-updating raw stdout/stderr log viewer per job (and global runner events).
 

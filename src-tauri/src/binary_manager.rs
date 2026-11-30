@@ -1,5 +1,5 @@
 use crate::app_paths::AppPaths;
-use crate::settings::{AppSettings, BinaryMode};
+use crate::settings::{self, AppSettings, BinaryMode};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -28,6 +28,12 @@ pub struct LatestReleaseInfo {
     pub tag_name: String,
     pub download_url: String,
     pub asset_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutoDetectResult {
+    pub settings: AppSettings,
+    pub statuses: CombinedBinaryStatuses,
 }
 
 #[derive(Debug, Deserialize)]
@@ -87,8 +93,12 @@ pub fn ffmpeg_download_target(os: &str, arch: &str) -> Option<(&'static str, &'s
             "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz",
             "ffmpeg",
         )),
-        ("macos", _) => Some((
-            "https://evermeet.cx/ffmpeg/getrelease/zip",
+        ("macos", "aarch64") => Some((
+            "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip",
+            "ffmpeg",
+        )),
+        ("macos", "x86_64") => Some((
+            "https://ffmpeg.martin-riedl.de/redirect/latest/macos/amd64/release/ffmpeg.zip",
             "ffmpeg",
         )),
         _ => None,
@@ -206,6 +216,152 @@ pub async fn get_combined_statuses(
     );
 
     CombinedBinaryStatuses { yt_dlp, ffmpeg }
+}
+
+/// Returns OS-specific well-known directories where package managers install CLI tools.
+pub fn well_known_search_dirs(
+    os: &str,
+    home_dir: Option<&Path>,
+    local_app_data: Option<&Path>,
+    user_profile: Option<&Path>,
+) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    match os {
+        "macos" => {
+            dirs.push(PathBuf::from("/opt/homebrew/bin"));
+            dirs.push(PathBuf::from("/usr/local/bin"));
+            dirs.push(PathBuf::from("/opt/local/bin"));
+            if let Some(home) = home_dir {
+                dirs.push(home.join(".local/bin"));
+            }
+            dirs.push(PathBuf::from("/usr/bin"));
+        }
+        "linux" => {
+            dirs.push(PathBuf::from("/usr/local/bin"));
+            dirs.push(PathBuf::from("/usr/bin"));
+            if let Some(home) = home_dir {
+                dirs.push(home.join(".local/bin"));
+            }
+            dirs.push(PathBuf::from("/snap/bin"));
+            dirs.push(PathBuf::from("/home/linuxbrew/.linuxbrew/bin"));
+        }
+        "windows" => {
+            if let Some(lad) = local_app_data {
+                dirs.push(lad.join("Microsoft\\WinGet\\Links"));
+            }
+            if let Some(up) = user_profile {
+                dirs.push(up.join("scoop\\shims"));
+            }
+            dirs.push(PathBuf::from("C:\\ProgramData\\chocolatey\\bin"));
+            dirs.push(PathBuf::from("C:\\ffmpeg\\bin"));
+            dirs.push(PathBuf::from("C:\\Program Files\\ffmpeg\\bin"));
+        }
+        _ => {}
+    }
+    dirs
+}
+
+/// Collects candidate binary paths from `PATH` followed by `extra_dirs`, preserving order.
+pub fn collect_candidate_paths(
+    binary_filename: &str,
+    path_env: Option<&std::ffi::OsStr>,
+    extra_dirs: &[PathBuf],
+) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    let mut seen_dirs = Vec::new();
+
+    if let Some(raw_path) = path_env {
+        for dir in std::env::split_paths(raw_path) {
+            if !dir.as_os_str().is_empty() && !seen_dirs.contains(&dir) {
+                seen_dirs.push(dir);
+            }
+        }
+    }
+
+    for dir in extra_dirs {
+        if !seen_dirs.contains(dir) {
+            seen_dirs.push(dir.clone());
+        }
+    }
+
+    for dir in seen_dirs {
+        let candidate = dir.join(binary_filename);
+        if candidate.is_file() {
+            candidates.push(candidate);
+        }
+    }
+
+    candidates
+}
+
+async fn discover_working_binary(binary_filename: &str, is_ffmpeg: bool) -> Option<PathBuf> {
+    let home = dirs::home_dir();
+    let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    let user_profile = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    let extra_dirs = well_known_search_dirs(
+        std::env::consts::OS,
+        home.as_deref(),
+        local_app_data.as_deref(),
+        user_profile.as_deref(),
+    );
+    let path_env = std::env::var_os("PATH");
+    let candidates = collect_candidate_paths(binary_filename, path_env.as_deref(), &extra_dirs);
+
+    for candidate in candidates {
+        let status = check_binary_status(&candidate, is_ffmpeg).await;
+        if status.available {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Auto-discovers `yt-dlp` and `ffmpeg` in `PATH` and well-known OS locations when missing
+/// (or when `force` is true), saving any discovered external paths to `settings.json`.
+pub async fn auto_detect_binaries(
+    paths: &AppPaths,
+    force: bool,
+) -> Result<AutoDetectResult, String> {
+    let mut current = settings::load_settings(&paths.settings_file)?;
+    let initial_statuses = get_combined_statuses(paths, &current).await;
+    let mut changed = false;
+
+    if force || !initial_statuses.yt_dlp.available {
+        let bin_name = if std::env::consts::OS == "windows" {
+            "yt-dlp.exe"
+        } else {
+            "yt-dlp"
+        };
+        if let Some(found) = discover_working_binary(bin_name, false).await {
+            current.yt_dlp_mode = BinaryMode::External;
+            current.yt_dlp_external_path = found.to_string_lossy().into_owned();
+            changed = true;
+        }
+    }
+
+    if force || !initial_statuses.ffmpeg.available {
+        let bin_name = managed_ffmpeg_filename(std::env::consts::OS);
+        if let Some(found) = discover_working_binary(bin_name, true).await {
+            current.ffmpeg_mode = BinaryMode::External;
+            current.ffmpeg_external_path = found.to_string_lossy().into_owned();
+            changed = true;
+        }
+    }
+
+    if changed {
+        settings::save_settings(&paths.settings_file, &current)?;
+    }
+
+    let final_statuses = if changed {
+        get_combined_statuses(paths, &current).await
+    } else {
+        initial_statuses
+    };
+
+    Ok(AutoDetectResult {
+        settings: current,
+        statuses: final_statuses,
+    })
 }
 
 fn build_http_client() -> Result<reqwest::Client, String> {
@@ -446,6 +602,8 @@ mod tests {
             yt_dlp_release_asset_name("linux", "aarch64"),
             Some("yt-dlp_linux_aarch64")
         );
+        assert!(ffmpeg_download_target("macos", "aarch64").is_some());
+        assert!(ffmpeg_download_target("macos", "x86_64").is_some());
     }
 
     #[test]
@@ -484,5 +642,46 @@ mod tests {
             Some("7.1".to_string())
         );
         assert_eq!(parse_version_output("   \n", false), None);
+    }
+
+    #[test]
+    fn well_known_dirs_include_expected_platform_paths() {
+        let home = PathBuf::from("/Users/test");
+        let mac = well_known_search_dirs("macos", Some(&home), None, None);
+        assert!(mac.contains(&PathBuf::from("/opt/homebrew/bin")));
+        assert!(mac.contains(&PathBuf::from("/usr/local/bin")));
+        assert!(mac.contains(&PathBuf::from("/Users/test/.local/bin")));
+
+        let linux = well_known_search_dirs("linux", Some(&home), None, None);
+        assert!(linux.contains(&PathBuf::from("/usr/local/bin")));
+        assert!(linux.contains(&PathBuf::from("/snap/bin")));
+
+        let lad = PathBuf::from("C:\\Users\\test\\AppData\\Local");
+        let up = PathBuf::from("C:\\Users\\test");
+        let win = well_known_search_dirs("windows", None, Some(&lad), Some(&up));
+        assert!(win.contains(&PathBuf::from("C:\\ProgramData\\chocolatey\\bin")));
+    }
+
+    #[test]
+    fn collect_candidate_paths_finds_existing_files_in_priority_order() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("downshift-discover-{nonce}"));
+        let path_dir = root.join("in_path");
+        let brew_dir = root.join("in_brew");
+        fs::create_dir_all(&path_dir).unwrap();
+        fs::create_dir_all(&brew_dir).unwrap();
+
+        let f1 = path_dir.join("yt-dlp");
+        let f2 = brew_dir.join("yt-dlp");
+        fs::write(&f1, "stub").unwrap();
+        fs::write(&f2, "stub").unwrap();
+
+        let found = collect_candidate_paths("yt-dlp", Some(path_dir.as_os_str()), &[brew_dir]);
+        assert_eq!(found, vec![f1, f2]);
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

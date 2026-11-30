@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   AppSettings,
+  AutoDetectResult,
   BinaryStatus,
   CombinedBinaryStatuses,
   CommandPreview,
@@ -24,6 +25,10 @@ export async function saveSettings(newSettings: AppSettings): Promise<AppSetting
 
 export async function getBinaryStatuses(): Promise<CombinedBinaryStatuses> {
   return invoke<CombinedBinaryStatuses>("get_binary_statuses");
+}
+
+export async function autoDetectBinaries(force = false): Promise<AutoDetectResult> {
+  return invoke<AutoDetectResult>("auto_detect_binaries", { force });
 }
 
 export async function verifyExternalBinary(

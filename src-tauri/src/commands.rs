@@ -1,7 +1,7 @@
 use crate::analyzer::{self, MediaInfo};
 use crate::app_paths::AppPaths;
 use crate::binary_manager::{
-    self, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
+    self, AutoDetectResult, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
 };
 use crate::command_builder::{self, JobConfig};
 use crate::preset_store::{self, Preset, PresetConfig};
@@ -37,6 +37,14 @@ pub async fn get_binary_statuses(
 ) -> Result<CombinedBinaryStatuses, String> {
     let current_settings = settings::load_settings(&paths.settings_file)?;
     Ok(binary_manager::get_combined_statuses(&paths, &current_settings).await)
+}
+
+#[tauri::command]
+pub async fn auto_detect_binaries(
+    paths: State<'_, AppPaths>,
+    force: bool,
+) -> Result<AutoDetectResult, String> {
+    binary_manager::auto_detect_binaries(&paths, force).await
 }
 
 #[tauri::command]

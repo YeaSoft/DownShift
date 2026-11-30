@@ -14,11 +14,11 @@ import {
 } from "lucide-react";
 import {
   analyzeUrl,
+  autoDetectBinaries,
   checkYtDlpLatest,
   enqueueJob,
   getBinaryStatuses,
   getQueueSnapshot,
-  getSettings,
   listPresets,
   openQueueWindow,
   previewCommand,
@@ -33,6 +33,7 @@ import { NetworkTab } from "./components/NetworkTab";
 import { OpenSourceModal } from "./components/OpenSourceModal";
 import { PresetBar } from "./components/PresetBar";
 import { SettingsModal } from "./components/SettingsModal";
+import { SetupModal } from "./components/SetupModal";
 import { SourceHeader } from "./components/SourceHeader";
 import { StreamsTab } from "./components/StreamsTab";
 import { SubtitlesTab } from "./components/SubtitlesTab";
@@ -73,6 +74,7 @@ export function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [statuses, setStatuses] = useState<CombinedBinaryStatuses | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
   const [openSourceOpen, setOpenSourceOpen] = useState(false);
   const [updateBanner, setUpdateBanner] = useState<string | null>(null);
 
@@ -207,18 +209,19 @@ export function App() {
     let cancelled = false;
     (async () => {
       try {
-        const loaded = await getSettings();
+        const { settings: loaded, statuses: binStatuses } = await autoDetectBinaries(false);
         if (cancelled) return;
         setSettings(loaded);
+        setStatuses(binStatuses);
         setJobConfig((prev) => ({
           ...prev,
           output_dir: prev.output_dir || loaded.default_output_dir,
         }));
         applyTheme(loaded.theme);
 
-        const binStatuses = await getBinaryStatuses();
-        if (cancelled) return;
-        setStatuses(binStatuses);
+        if (!binStatuses.yt_dlp.available || !binStatuses.ffmpeg.available) {
+          setSetupOpen(true);
+        }
 
         if (
           loaded.check_updates_on_launch &&
@@ -653,6 +656,20 @@ export function App() {
           onClose={() => setSettingsOpen(false)}
           onSettingsSaved={(updated) => setSettings(updated)}
           onStatusesChanged={refreshStatuses}
+        />
+      )}
+
+      {settings && statuses && (
+        <SetupModal
+          isOpen={setupOpen}
+          settings={settings}
+          statuses={statuses}
+          onClose={() => setSetupOpen(false)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onSetupComplete={async (updated) => {
+            setSettings(updated);
+            await refreshStatuses();
+          }}
         />
       )}
     </div>

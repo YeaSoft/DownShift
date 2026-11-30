@@ -23,6 +23,11 @@ export interface CombinedBinaryStatuses {
   ffmpeg: BinaryStatus;
 }
 
+export interface AutoDetectResult {
+  settings: AppSettings;
+  statuses: CombinedBinaryStatuses;
+}
+
 export interface LatestReleaseInfo {
   tag_name: string;
   download_url: string;

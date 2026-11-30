@@ -80,6 +80,7 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::get_binary_statuses,
+            commands::auto_detect_binaries,
             commands::verify_external_binary,
             commands::check_yt_dlp_latest,
             commands::update_managed_yt_dlp,

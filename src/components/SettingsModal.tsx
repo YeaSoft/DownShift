@@ -8,9 +8,11 @@ import {
   Moon,
   RefreshCw,
   Sun,
+  Wand2,
   X,
 } from "lucide-react";
 import {
+  autoDetectBinaries,
   checkYtDlpLatest,
   installManagedFfmpeg,
   pickDirectory,
@@ -55,6 +57,7 @@ export function SettingsModal({
   const [latestYtDlp, setLatestYtDlp] = useState<LatestReleaseInfo | null>(null);
   const [ytDlpVerifyResult, setYtDlpVerifyResult] = useState<BinaryStatus | null>(null);
   const [ffmpegVerifyResult, setFfmpegVerifyResult] = useState<BinaryStatus | null>(null);
+  const [detecting, setDetecting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -159,6 +162,28 @@ export function SettingsModal({
   const handleCancel = () => {
     applyTheme(initialSettings.theme);
     onClose();
+  };
+
+  const handleAutoDetect = async () => {
+    setDetecting(true);
+    setError(null);
+    try {
+      const res = await autoDetectBinaries(true);
+      setDraft((prev) => ({
+        ...prev,
+        yt_dlp_mode: res.settings.yt_dlp_mode,
+        yt_dlp_external_path: res.settings.yt_dlp_external_path,
+        ffmpeg_mode: res.settings.ffmpeg_mode,
+        ffmpeg_external_path: res.settings.ffmpeg_external_path,
+      }));
+      setYtDlpVerifyResult(res.statuses.yt_dlp);
+      setFfmpegVerifyResult(res.statuses.ffmpeg);
+      await onStatusesChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDetecting(false);
+    }
   };
 
   const renderBinaryBadge = (status: BinaryStatus | null | undefined) => {
@@ -414,13 +439,26 @@ export function SettingsModal({
           </section>
         </div>
 
-        <div className="modal-footer">
-          <button className="btn btn-secondary" onClick={handleCancel}>
-            Cancel
+        <div className="modal-footer" style={{ justifyContent: "space-between" }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => void handleAutoDetect()}
+            disabled={detecting || saving}
+            title="Search PATH and common OS package manager directories"
+          >
+            <Wand2 size={15} />
+            {detecting ? "Detecting..." : "Auto-Detect"}
           </button>
-          <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : "Save Settings"}
-          </button>
+
+          <div style={{ display: "flex", gap: 10 }}>
+            <button className="btn btn-secondary" onClick={handleCancel}>
+              Cancel
+            </button>
+            <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+              {saving ? "Saving..." : "Save Settings"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
