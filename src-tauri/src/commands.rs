@@ -168,14 +168,16 @@ pub fn edit_queue_job(
 }
 
 #[tauri::command]
-pub fn open_queue_window(app: AppHandle) -> Result<(), String> {
+pub async fn open_queue_window(app: AppHandle) -> Result<(), String> {
     if let Some(existing) = app.get_webview_window("queue") {
         let _ = existing.show();
         let _ = existing.set_focus();
         return Ok(());
     }
 
-    WebviewWindowBuilder::new(&app, "queue", WebviewUrl::App("index.html#queue".into()))
+    // Use async command + clean path (no #hash) so Windows WebView2 does not deadlock
+    // on the main STA thread during window creation.
+    WebviewWindowBuilder::new(&app, "queue", WebviewUrl::App("index.html".into()))
         .title("DownShift — Queue")
         .inner_size(940.0, 620.0)
         .min_inner_size(720.0, 480.0)

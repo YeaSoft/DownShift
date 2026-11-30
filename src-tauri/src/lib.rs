@@ -9,7 +9,7 @@ pub mod settings;
 
 use app_paths::AppPaths;
 use queue_manager::QueueManager;
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -111,11 +111,22 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
-    app.run(|app_handle, event| {
-        if let RunEvent::Exit = event {
+    app.run(|app_handle, event| match event {
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::CloseRequested { .. },
+            ..
+        } if label == "main" => {
+            if let Some(queue) = app_handle.try_state::<QueueManager>() {
+                queue.shutdown();
+            }
+            app_handle.exit(0);
+        }
+        RunEvent::Exit => {
             if let Some(queue) = app_handle.try_state::<QueueManager>() {
                 queue.shutdown();
             }
         }
+        _ => {}
     });
 }
