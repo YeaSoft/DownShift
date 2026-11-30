@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * **macOS Managed FFmpeg:**
   * Switched managed macOS `ffmpeg` downloads from retired `evermeet.cx` to native `arm64`/`amd64` static builds from `ffmpeg.martin-riedl.de`.
 
+### Fixed
+* **Windows Queue Window Deadlock:**
+  * Made `open_queue_window` async and removed the URL hash from `WebviewUrl::App` (detecting the Queue Window via `getCurrentWebviewWindow().label`) to prevent WebView2 from hanging on Windows, and ensured closing the Main Window exits cleanly.
+* **Windows `yt-dlp` Subprocess Encoding (`Errno 22`):**
+  * Set `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `Stdio::null()` for `stdin`, and `CREATE_NO_WINDOW` when spawning `yt-dlp` / `ffmpeg` on Windows so non-ASCII filenames and piped output work reliably.
+
 ## [0.1.0] - 2026-11-20
 
 ### Added
