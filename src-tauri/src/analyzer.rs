@@ -347,8 +347,19 @@ pub async fn analyze_url(paths: &AppPaths, url: &str) -> Result<MediaInfo, Strin
         "yt-dlp",
     );
 
-    let output = Command::new(&yt_dlp_path)
-        .args(["-j", "--no-playlist", "--no-warnings", trimmed])
+    let mut cmd = Command::new(&yt_dlp_path);
+    cmd.args(["-j", "--no-playlist", "--no-warnings", trimmed])
+        .env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8")
+        .stdin(std::process::Stdio::null());
+
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let output = cmd
         .output()
         .await
         .map_err(|e| format!("Failed to run yt-dlp ({}): {e}", yt_dlp_path.display()))?;

@@ -158,7 +158,16 @@ pub async fn check_binary_status(binary_path: &Path, is_ffmpeg: bool) -> BinaryS
     let path_str = binary_path.to_string_lossy().into_owned();
     let flag = if is_ffmpeg { "-version" } else { "--version" };
 
-    let output = Command::new(binary_path).arg(flag).output().await;
+    let mut cmd = Command::new(binary_path);
+    cmd.arg(flag).stdin(std::process::Stdio::null());
+
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let output = cmd.output().await;
     match output {
         Ok(out) if out.status.success() => {
             let stdout = String::from_utf8_lossy(&out.stdout);

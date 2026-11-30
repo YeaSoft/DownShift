@@ -534,12 +534,21 @@ impl QueueManager {
         let mut command = Command::new(&yt_dlp_path);
         command
             .args(&cmd_args)
+            .env("PYTHONUTF8", "1")
+            .env("PYTHONIOENCODING", "utf-8")
+            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());
 
         #[cfg(unix)]
         {
             command.process_group(0);
+        }
+
+        #[cfg(windows)]
+        {
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            command.creation_flags(CREATE_NO_WINDOW);
         }
 
         let mut child = match command.spawn() {
