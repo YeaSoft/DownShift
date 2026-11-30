@@ -46,3 +46,25 @@ export function extractDroppedUrl(uriList: string, plainText: string): string | 
   }
   return null;
 }
+
+export function resolveOutputExtensionHint(config: {
+  extract_audio: boolean;
+  audio_format: string;
+  recode_video: string;
+  remux_video: string;
+  merge_output_format: string;
+}): string {
+  if (config.extract_audio) {
+    return `.${config.audio_format}`;
+  }
+  if (config.recode_video.trim()) {
+    return `.${config.recode_video.trim()}`;
+  }
+  if (config.remux_video.trim()) {
+    return `.${config.remux_video.trim()}`;
+  }
+  if (config.merge_output_format && config.merge_output_format !== "auto") {
+    return `.${config.merge_output_format}`;
+  }
+  return ".%(ext)s";
+}

@@ -648,6 +648,39 @@ body,
   font-size: 12px;
 }
 
+/* Persistent Destination Bar (below tabs) */
+.destination-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 9px 14px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  align-items: center;
+}
+
+.destination-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.destination-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.destination-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
 .queue-grip {
   display: flex;
   align-items: center;

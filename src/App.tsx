@@ -27,6 +27,7 @@ import {
   stopCurrentJob,
 } from "./api";
 import { AdvancedTab } from "./components/AdvancedTab";
+import { DestinationBar } from "./components/DestinationBar";
 import { FormatTab } from "./components/FormatTab";
 import { MetadataTab } from "./components/MetadataTab";
 import { NetworkTab } from "./components/NetworkTab";
@@ -606,6 +607,8 @@ export function App() {
               />
             )}
           </div>
+
+          <DestinationBar config={jobConfig} onChange={setJobConfig} />
         </main>
       )}
 

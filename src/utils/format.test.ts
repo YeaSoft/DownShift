@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { extractDroppedUrl, formatBytes, formatDuration } from "./format";
+import {
+  extractDroppedUrl,
+  formatBytes,
+  formatDuration,
+  resolveOutputExtensionHint,
+} from "./format";
 
 describe("formatDuration", () => {
   it("formats minutes and hours cleanly", () => {
@@ -25,5 +30,37 @@ describe("extractDroppedUrl", () => {
       "https://youtu.be/HciQuGyjL9I"
     );
     expect(extractDroppedUrl("", "not-a-url")).toBeNull();
+  });
+});
+
+describe("resolveOutputExtensionHint", () => {
+  it("derives extension hint from format settings", () => {
+    expect(
+      resolveOutputExtensionHint({
+        extract_audio: true,
+        audio_format: "mp3",
+        recode_video: "",
+        remux_video: "",
+        merge_output_format: "mkv",
+      })
+    ).toBe(".mp3");
+    expect(
+      resolveOutputExtensionHint({
+        extract_audio: false,
+        audio_format: "mp3",
+        recode_video: "",
+        remux_video: "mkv",
+        merge_output_format: "auto",
+      })
+    ).toBe(".mkv");
+    expect(
+      resolveOutputExtensionHint({
+        extract_audio: false,
+        audio_format: "mp3",
+        recode_video: "",
+        remux_video: "",
+        merge_output_format: "auto",
+      })
+    ).toBe(".%(ext)s");
   });
 });

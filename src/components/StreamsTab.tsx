@@ -1,5 +1,4 @@
-import { FolderOpen, Layers } from "lucide-react";
-import { pickDirectory } from "../api";
+import { Layers } from "lucide-react";
 import type { CommandPreview, JobConfig, MediaInfo, StreamFormat } from "../types";
 import { formatBytes } from "../utils/format";
 
@@ -52,13 +51,6 @@ export function StreamsTab({
         selected_audio_ids: selecting ? [] : prev.selected_audio_ids,
       };
     });
-  };
-
-  const handleChooseDir = async () => {
-    const selected = await pickDirectory(config.output_dir || undefined);
-    if (selected) {
-      onChange((prev) => ({ ...prev, output_dir: selected }));
-    }
   };
 
   const formatBitrate = (f: StreamFormat) => {
@@ -142,45 +134,6 @@ export function StreamsTab({
 
   return (
     <div className="streams-tab">
-      {/* Destination Folder & Filename */}
-      <section className="destination-panel">
-        <div className="field-group">
-          <label className="field-label" htmlFor="dest-filename">
-            Destination Filename (extension added automatically)
-          </label>
-          <input
-            id="dest-filename"
-            type="text"
-            className="text-input"
-            value={config.filename}
-            onChange={(e) =>
-              onChange((prev) => ({ ...prev, filename: e.target.value }))
-            }
-          />
-        </div>
-
-        <div className="field-group">
-          <label className="field-label" htmlFor="dest-folder">
-            Output Folder
-          </label>
-          <div className="path-row">
-            <input
-              id="dest-folder"
-              type="text"
-              className="text-input"
-              value={config.output_dir}
-              onChange={(e) =>
-                onChange((prev) => ({ ...prev, output_dir: e.target.value }))
-              }
-            />
-            <button type="button" className="btn btn-secondary" onClick={handleChooseDir}>
-              <FolderOpen size={15} />
-              Browse
-            </button>
-          </div>
-        </div>
-      </section>
-
       {/* Stream Tables */}
       {renderStreamTable(
         "Video Streams",
