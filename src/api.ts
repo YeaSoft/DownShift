@@ -153,6 +153,10 @@ export async function revealInFileManager(path: string): Promise<void> {
   return invoke("reveal_in_file_manager", { path });
 }
 
+export async function openFileWithDefaultApp(path: string): Promise<void> {
+  return invoke("open_file_with_default_app", { path });
+}
+
 export async function listPresets(): Promise<Preset[]> {
   return invoke<Preset[]>("list_presets");
 }

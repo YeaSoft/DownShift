@@ -178,7 +178,10 @@ pub fn edit_queue_job(
 }
 
 #[tauri::command]
-pub async fn open_queue_window(app: AppHandle) -> Result<(), String> {
+pub async fn open_queue_window(
+    app: AppHandle,
+    paths: State<'_, AppPaths>,
+) -> Result<(), String> {
     if let Some(existing) = app.get_webview_window("queue") {
         let _ = existing.show();
         let _ = existing.set_focus();
@@ -187,13 +190,71 @@ pub async fn open_queue_window(app: AppHandle) -> Result<(), String> {
 
     // Use async command + clean path (no #hash) so Windows WebView2 does not deadlock
     // on the main STA thread during window creation.
-    WebviewWindowBuilder::new(&app, "queue", WebviewUrl::App("index.html".into()))
+    let saved_geom = settings::load_settings(&paths.settings_file)
+        .ok()
+        .and_then(|cfg| cfg.queue_window_geometry)
+        .filter(|g| g.width >= 480 && g.height >= 360);
+
+    let mut builder = WebviewWindowBuilder::new(&app, "queue", WebviewUrl::App("index.html".into()))
         .title("DownShift — Queue")
-        .inner_size(940.0, 620.0)
         .min_inner_size(720.0, 480.0)
-        .resizable(true)
+        .resizable(true);
+
+    if let Some(geom) = saved_geom {
+        builder = builder
+            .inner_size(geom.width as f64, geom.height as f64)
+            .position(geom.x as f64, geom.y as f64);
+    } else {
+        builder = builder.inner_size(940.0, 620.0);
+    }
+
+    let win = builder
         .build()
         .map_err(|e| format!("Failed to open queue window: {e}"))?;
+
+    if let Some(geom) = saved_geom {
+        let _ = win.set_size(tauri::LogicalSize::new(geom.width as f64, geom.height as f64));
+        let _ = win.set_position(tauri::LogicalPosition::new(geom.x as f64, geom.y as f64));
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn open_file_with_default_app(path: String) -> Result<(), String> {
+    let target = PathBuf::from(path.trim());
+    if !target.exists() {
+        return Err(format!("File not found: {}", target.display()));
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| format!("Failed to open file: {e}"))?;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", ""])
+            .arg(&target)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Failed to open file: {e}"))?;
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(&target);
+        binary_manager::configure_std_child_command(&mut cmd);
+        cmd.spawn()
+            .map_err(|e| format!("Failed to open file: {e}"))?;
+    }
 
     Ok(())
 }

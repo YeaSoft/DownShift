@@ -411,6 +411,20 @@ export function SettingsModal({
               <span>{s.checkUpdatesOnLaunch}</span>
             </label>
 
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={draft.notify_on_queue_complete}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    notify_on_queue_complete: e.target.checked,
+                  }))
+                }
+              />
+              <span>{s.notifyOnComplete}</span>
+            </label>
+
             <div className="field-group">
               <label className="field-label">{s.appearance}</label>
               <div className="theme-selector">

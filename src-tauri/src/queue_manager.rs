@@ -201,6 +201,7 @@ struct QueueInner {
     active_job_id: Option<String>,
     active_pid: Option<u32>,
     cancel_requested: bool,
+    jobs_completed_in_batch: usize,
     last_eta_update: Option<Instant>,
     last_progress_emit: Option<Instant>,
 }
@@ -226,6 +227,7 @@ impl QueueManager {
                 active_job_id: None,
                 active_pid: None,
                 cancel_requested: false,
+                jobs_completed_in_batch: 0,
                 last_eta_update: None,
                 last_progress_emit: None,
             })),
@@ -457,10 +459,10 @@ impl QueueManager {
 
     async fn worker_loop(&self, app: AppHandle) {
         loop {
-            let (next_job, returned_to_idle) = {
+            let (next_job, returned_to_idle, batch_count) = {
                 let mut guard = self.inner.lock().unwrap();
                 if guard.snapshot.paused {
-                    (None, false)
+                    (None, false, 0)
                 } else if let Some(job) = guard
                     .snapshot
                     .jobs
@@ -476,16 +478,48 @@ impl QueueManager {
                     guard.cancel_requested = false;
                     guard.last_eta_update = None;
                     guard.last_progress_emit = None;
-                    (Some(cloned), false)
+                    (Some(cloned), false, 0)
                 } else {
                     // All pending jobs finished: return queue to NOT RUNNING state
                     guard.snapshot.paused = true;
-                    (None, true)
+                    let count = guard.jobs_completed_in_batch;
+                    guard.jobs_completed_in_batch = 0;
+                    (None, true, count)
                 }
             };
 
             if returned_to_idle {
                 self.persist_and_emit(&app);
+                if batch_count > 0 {
+                    if let Ok(cfg) = settings::load_settings(&self.paths.settings_file) {
+                        if cfg.notify_on_queue_complete {
+                            use tauri_plugin_notification::NotificationExt;
+                            let body = if batch_count == 1 {
+                                "1 queued download has finished.".to_string()
+                            } else {
+                                format!("{batch_count} queued downloads have finished.")
+                            };
+                            let _ = app
+                                .notification()
+                                .builder()
+                                .title("DownShift — Queue Complete")
+                                .body(&body)
+                                .show();
+
+                            // Unbundled `tauri dev` on macOS lacks Info.plist, so use osascript in debug builds.
+                            #[cfg(all(target_os = "macos", debug_assertions))]
+                            {
+                                let escaped = body.replace('"', "\\\"");
+                                let script = format!(
+                                    "display notification \"{escaped}\" with title \"DownShift — Queue Complete\""
+                                );
+                                let _ = std::process::Command::new("osascript")
+                                    .args(["-e", &script])
+                                    .spawn();
+                            }
+                        }
+                    }
+                }
             }
 
             let Some(job) = next_job else {
@@ -747,6 +781,9 @@ impl QueueManager {
                     job.phase = None;
                 }
                 job.error_message = error_message;
+            }
+            if status == JobStatus::Completed {
+                guard.jobs_completed_in_batch += 1;
             }
         }
         self.persist_and_emit(app);

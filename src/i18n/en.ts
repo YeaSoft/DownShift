@@ -95,6 +95,7 @@ export const en = {
     defaultOutputFolder: "Default Output Folder",
     choose: "Choose",
     checkUpdatesOnLaunch: "Check for yt-dlp updates on launch",
+    notifyOnComplete: "Send desktop notification when queue finishes",
     appearance: "Appearance",
     themeSystem: "System",
     themeLight: "Light",
@@ -277,6 +278,7 @@ export const en = {
     moveUp: "Move Up",
     moveDown: "Move Down",
     retry: "Retry",
+    openFile: "Open / Play File",
     reveal: "Reveal in Finder / Explorer",
     editInMain: "Edit in Main Window",
     remove: "Remove",
@@ -287,5 +289,22 @@ export const en = {
     copy: "Copy",
     copied: "Copied",
     noLogsYet: "No log output yet.",
+  },
+  errorSummaries: {
+    authTitle: "Authentication or Cookies Required",
+    authHint:
+      "The site blocked access or requires login/age verification. Try selecting a browser under Network & Auth → Cookies.",
+    geoTitle: "Geo-Restricted Content",
+    geoHint:
+      "This media appears unavailable in your region. Try configuring a Proxy URL under Network & Auth.",
+    ffmpegTitle: "FFmpeg Missing or Failed",
+    ffmpegHint:
+      "FFmpeg is needed for merging or converting streams. Check your FFmpeg configuration in Settings.",
+    networkTitle: "Network or Connection Error",
+    networkHint:
+      "Could not reach the media server. Check your internet connection or Proxy settings.",
+    unavailableTitle: "Media Unavailable or Unsupported",
+    unavailableHint:
+      "The video may have been removed, is private, or the URL is not supported by this yt-dlp version.",
   },
 } as const;

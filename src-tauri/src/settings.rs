@@ -21,6 +21,15 @@ pub enum ThemeMode {
     Dark,
 }
 
+/// Persisted logical window bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowGeometry {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
 /// Minimal application settings for v1.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -31,8 +40,10 @@ pub struct AppSettings {
     pub ffmpeg_external_path: String,
     pub default_output_dir: String,
     pub check_updates_on_launch: bool,
+    pub notify_on_queue_complete: bool,
     pub theme: ThemeMode,
     pub last_preset_id: Option<String>,
+    pub queue_window_geometry: Option<WindowGeometry>,
 }
 
 impl Default for AppSettings {
@@ -50,8 +61,10 @@ impl Default for AppSettings {
             ffmpeg_external_path: String::new(),
             default_output_dir,
             check_updates_on_launch: true,
+            notify_on_queue_complete: true,
             theme: ThemeMode::System,
             last_preset_id: None,
+            queue_window_geometry: None,
         }
     }
 }
@@ -106,8 +119,15 @@ mod tests {
             ffmpeg_external_path: String::new(),
             default_output_dir: "/tmp/downloads".to_string(),
             check_updates_on_launch: false,
+            notify_on_queue_complete: false,
             theme: ThemeMode::Dark,
             last_preset_id: Some("sys-multi-audio-mkv".to_string()),
+            queue_window_geometry: Some(WindowGeometry {
+                x: 100,
+                y: 120,
+                width: 960,
+                height: 640,
+            }),
         };
 
         save_settings(&file, &custom).expect("save should succeed");

@@ -11,11 +11,37 @@ use app_paths::AppPaths;
 use queue_manager::QueueManager;
 use tauri::{Manager, RunEvent, WindowEvent};
 
+fn save_queue_geometry(app_handle: &tauri::AppHandle) {
+    if let (Some(win), Some(paths)) = (
+        app_handle.get_webview_window("queue"),
+        app_handle.try_state::<AppPaths>(),
+    ) {
+        if let (Ok(pos), Ok(size), Ok(scale)) = (
+            win.outer_position(),
+            win.inner_size(),
+            win.scale_factor(),
+        ) {
+            if size.width > 0 && size.height > 0 {
+                if let Ok(mut cfg) = settings::load_settings(&paths.settings_file) {
+                    cfg.queue_window_geometry = Some(settings::WindowGeometry {
+                        x: (pos.x as f64 / scale).round() as i32,
+                        y: (pos.y as f64 / scale).round() as i32,
+                        width: (size.width as f64 / scale).round() as u32,
+                        height: (size.height as f64 / scale).round() as u32,
+                    });
+                    let _ = settings::save_settings(&paths.settings_file, &cfg);
+                }
+            }
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let data_dir = app
                 .path()
@@ -29,6 +55,13 @@ pub fn run() {
 
             let queue_manager = QueueManager::new(paths.clone());
             queue_manager.spawn_worker(app.handle().clone());
+
+            if let Ok(cfg) = settings::load_settings(&paths.settings_file) {
+                if cfg.notify_on_queue_complete {
+                    use tauri_plugin_notification::NotificationExt;
+                    let _ = app.notification().request_permission();
+                }
+            }
 
             app.manage(paths);
             app.manage(queue_manager);
@@ -102,6 +135,7 @@ pub fn run() {
             commands::clear_all_jobs,
             commands::edit_queue_job,
             commands::open_queue_window,
+            commands::open_file_with_default_app,
             commands::reveal_in_file_manager,
             commands::list_presets,
             commands::save_user_preset,
@@ -117,13 +151,22 @@ pub fn run() {
             label,
             event: WindowEvent::CloseRequested { .. },
             ..
+        } if label == "queue" => {
+            save_queue_geometry(app_handle);
+        }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::CloseRequested { .. },
+            ..
         } if label == "main" => {
+            save_queue_geometry(app_handle);
             if let Some(queue) = app_handle.try_state::<QueueManager>() {
                 queue.shutdown();
             }
             app_handle.exit(0);
         }
         RunEvent::Exit => {
+            save_queue_geometry(app_handle);
             if let Some(queue) = app_handle.try_state::<QueueManager>() {
                 queue.shutdown();
             }

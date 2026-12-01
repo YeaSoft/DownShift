@@ -8,6 +8,7 @@ export interface AppSettings {
   ffmpeg_external_path: string;
   default_output_dir: string;
   check_updates_on_launch: boolean;
+  notify_on_queue_complete: boolean;
   theme: ThemeMode;
   last_preset_id: string | null;
 }

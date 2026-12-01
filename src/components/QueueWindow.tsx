@@ -10,6 +10,7 @@ import {
   Pause,
   Pencil,
   Play,
+  PlayCircle,
   RotateCcw,
   Square,
   Trash2,
@@ -21,6 +22,7 @@ import {
   getQueueSnapshot,
   getSettings,
   moveQueueJob,
+  openFileWithDefaultApp,
   pauseQueue,
   removeQueueJob,
   reorderQueueJob,
@@ -36,6 +38,7 @@ import type {
   QueueJob,
   QueueSnapshot,
 } from "../types";
+import { summarizeYtDlpError } from "../utils/errorSummary";
 import { applyTheme } from "../utils/theme";
 
 type DetailTab = "command" | "logs";
@@ -290,17 +293,30 @@ export function QueueWindow() {
                   )}
 
                   {job.status === "completed" && (
-                    <button
-                      className="icon-btn"
-                      title={s.reveal}
-                      onClick={() =>
-                        void revealInFileManager(
-                          job.final_file_path ?? job.output_path
-                        )
-                      }
-                    >
-                      <FolderOpen size={14} />
-                    </button>
+                    <>
+                      <button
+                        className="icon-btn"
+                        title={s.openFile}
+                        onClick={() =>
+                          void openFileWithDefaultApp(
+                            job.final_file_path ?? job.output_path
+                          )
+                        }
+                      >
+                        <PlayCircle size={14} />
+                      </button>
+                      <button
+                        className="icon-btn"
+                        title={s.reveal}
+                        onClick={() =>
+                          void revealInFileManager(
+                            job.final_file_path ?? job.output_path
+                          )
+                        }
+                      >
+                        <FolderOpen size={14} />
+                      </button>
+                    </>
                   )}
 
                   {!isRunning && (
@@ -417,11 +433,25 @@ export function QueueWindow() {
           </div>
 
           <div className="queue-detail-body">
-            {selectedJob?.error_message && (
-              <div className="alert-error" style={{ marginBottom: 10 }}>
-                <span>{selectedJob.error_message}</span>
-              </div>
-            )}
+            {selectedJob?.error_message && (() => {
+              const summary = summarizeYtDlpError(
+                selectedJob.error_message,
+                selectedJob.logs
+              );
+              return (
+                <div className="alert-error" style={{ marginBottom: 10, flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
+                  {summary ? (
+                    <>
+                      <strong>{summary.title}</strong>
+                      <span>{summary.hint}</span>
+                      <span className="hint-text">({selectedJob.error_message})</span>
+                    </>
+                  ) : (
+                    <span>{selectedJob.error_message}</span>
+                  )}
+                </div>
+              );
+            })()}
             {!selectedJob ? (
               <p className="hint-text">{s.selectJobPrompt}</p>
             ) : detailTab === "command" ? (
