@@ -169,7 +169,13 @@ A pure, deterministic Rust module (`command_builder.rs`) translates a `JobConfig
 * **Custom User Presets (`presets.json`):**
   * Stored separately in `app_data_dir/presets.json` so updating `system_presets.json` never touches user presets.
   * Users can save current tab configurations (Format/Post-Processing, Subtitles, Metadata & Extras, Network & Auth, Advanced) as a named preset, update, delete, **export** to a `.json` file, or **import** from a `.json` file (assigning fresh IDs / resolving name conflicts cleanly).
-* **Future-Ready Schema:** `Preset` includes an optional `stream_rules` object (e.g., `preferred_audio_langs`, `max_height`, `preferred_vcodec`) reserved for future automatic stream pre-selection.
+* **Future-Ready & `stream_rules` Schema (v0.3.0):**
+  * Each `Preset` supports a `stream_rules` object for automatic stream pre-selection on URL analysis or preset switch (users can still override checkboxes manually):
+    * `mode`: `none` (manual) | `best_video_and_audio` | `audio_only` | `best_combined`
+    * `max_height`: optional height cap (e.g., `2160`, `1080`, `720`, `480`)
+    * `preferred_vcodecs`: ordered video codec precedence list (e.g., `["hev", "avc"]` or `["av01", "vp9", "avc"]`), falling back to best available if none match
+    * `preferred_audio_langs`: ordered language codes (e.g., `["de", "fr", "en"]`)
+    * `select_all_matching_audio`: boolean (select all matching languages for multi-audio, or best single match)
 
 ---
 
