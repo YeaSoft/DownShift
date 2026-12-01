@@ -23,6 +23,10 @@ export async function saveSettings(newSettings: AppSettings): Promise<AppSetting
   return invoke<AppSettings>("save_settings", { newSettings });
 }
 
+export async function setLastPresetId(presetId: string | null): Promise<void> {
+  return invoke("set_last_preset_id", { presetId });
+}
+
 export async function getBinaryStatuses(): Promise<CombinedBinaryStatuses> {
   return invoke<CombinedBinaryStatuses>("get_binary_statuses");
 }

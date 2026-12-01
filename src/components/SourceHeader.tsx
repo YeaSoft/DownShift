@@ -1,4 +1,5 @@
 import { Clock, Film, Subtitles, User } from "lucide-react";
+import { strings, t } from "../i18n";
 import type { MediaInfo } from "../types";
 import { formatDuration } from "../utils/format";
 
@@ -7,7 +8,8 @@ interface SourceHeaderProps {
 }
 
 export function SourceHeader({ media }: SourceHeaderProps) {
-  const author = media.uploader || media.channel || "Unknown uploader";
+  const s = strings.sourceHeader;
+  const author = media.uploader || media.channel || s.unknownUploader;
 
   return (
     <section className="source-header">
@@ -45,11 +47,11 @@ export function SourceHeader({ media }: SourceHeaderProps) {
           </span>
           <span className="source-detail-item">
             <Subtitles size={14} />
-            {media.subtitles.length} subtitle track{media.subtitles.length === 1 ? "" : "s"}
+            {t(s.subtitleCount, { count: media.subtitles.length })}
           </span>
           {media.has_chapters && (
             <span className="source-detail-item">
-              {media.chapter_count} chapter{media.chapter_count === 1 ? "" : "s"}
+              {t(s.chapterCount, { count: media.chapter_count })}
             </span>
           )}
         </div>

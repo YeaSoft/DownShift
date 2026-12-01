@@ -23,9 +23,11 @@ import {
   openQueueWindow,
   previewCommand,
   readClipboardText,
+  setLastPresetId,
   startQueue,
   stopCurrentJob,
 } from "./api";
+import { strings, t } from "./i18n";
 import { AdvancedTab } from "./components/AdvancedTab";
 import { DestinationBar } from "./components/DestinationBar";
 import { FormatTab } from "./components/FormatTab";
@@ -63,12 +65,12 @@ type TabId =
   | "advanced";
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: "streams", label: "Streams / Summary" },
-  { id: "format", label: "Format / Post-Processing" },
-  { id: "subtitles", label: "Subtitles" },
-  { id: "metadata", label: "Metadata & Extras" },
-  { id: "network", label: "Network & Auth" },
-  { id: "advanced", label: "Advanced" },
+  { id: "streams", label: strings.app.tabs.streams },
+  { id: "format", label: strings.app.tabs.format },
+  { id: "subtitles", label: strings.app.tabs.subtitles },
+  { id: "metadata", label: strings.app.tabs.metadata },
+  { id: "network", label: strings.app.tabs.network },
+  { id: "advanced", label: strings.app.tabs.advanced },
 ];
 
 export function App() {
@@ -105,11 +107,15 @@ export function App() {
     try {
       const loaded = await listPresets();
       setPresets(loaded);
-      if (selectId && loaded.some((p) => p.id === selectId)) {
-        setActivePresetId(selectId);
-        const target = loaded.find((p) => p.id === selectId);
+      const desiredId = selectId ?? settings?.last_preset_id ?? undefined;
+      if (desiredId && loaded.some((p) => p.id === desiredId)) {
+        setActivePresetId(desiredId);
+        const target = loaded.find((p) => p.id === desiredId);
         if (target) {
           setJobConfig((prev) => applyPresetToJobConfig(target, prev));
+        }
+        if (selectId) {
+          void setLastPresetId(selectId);
         }
       } else if (loaded.length > 0) {
         setActivePresetId((prev) =>
@@ -119,7 +125,7 @@ export function App() {
     } catch (err) {
       console.error("Failed to load presets:", err);
     }
-  }, []);
+  }, [settings?.last_preset_id]);
 
   useEffect(() => {
     void refreshPresets();
@@ -234,7 +240,7 @@ export function App() {
             const latest = await checkYtDlpLatest();
             if (!cancelled && latest.tag_name !== binStatuses.yt_dlp.version) {
               setUpdateBanner(
-                `A newer yt-dlp release (${latest.tag_name}) is available. Open Settings to update.`
+                t(strings.app.updateBanner, { tag: latest.tag_name })
               );
             }
           } catch {
@@ -362,6 +368,54 @@ export function App() {
 
   const readyCount =
     (statuses?.yt_dlp.available ? 1 : 0) + (statuses?.ffmpeg.available ? 1 : 0);
+  const s = strings.app;
+
+  useEffect(() => {
+    const anyModalOpen = settingsOpen || setupOpen || openSourceOpen;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      const isEditingField =
+        target != null &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      const key = e.key.toLowerCase();
+      if (key === "o" && !anyModalOpen && !analyzing) {
+        e.preventDefault();
+        setAnalyzeError(null);
+        setOpenSourceOpen(true);
+      } else if (key === "," && !anyModalOpen) {
+        e.preventDefault();
+        setSettingsOpen(true);
+      } else if (key === "v" && !anyModalOpen && !isEditingField && !analyzing && clipboardUrl) {
+        e.preventDefault();
+        void handleAnalyze(clipboardUrl);
+      } else if ((key === "k" || key === "b") && !anyModalOpen && media) {
+        e.preventDefault();
+        void handleAddToQueue(false);
+      } else if (e.key === "Enter" && !anyModalOpen && !runningJob && (media || activeQueueCount > 0)) {
+        e.preventDefault();
+        void handleStartButton();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    settingsOpen,
+    setupOpen,
+    openSourceOpen,
+    analyzing,
+    clipboardUrl,
+    media,
+    runningJob,
+    activeQueueCount,
+    handleAnalyze,
+  ]);
 
   return (
     <div
@@ -380,9 +434,10 @@ export function App() {
               setOpenSourceOpen(true);
             }}
             disabled={analyzing}
+            title={s.toolbar.openUrlTooltip}
           >
             <FolderPlus size={17} />
-            <span>{analyzing ? "Analyzing..." : "Open URL"}</span>
+            <span>{analyzing ? s.toolbar.analyzing : s.toolbar.openUrl}</span>
           </button>
 
           <button
@@ -391,42 +446,42 @@ export function App() {
             disabled={analyzing || !clipboardUrl}
             title={
               clipboardUrl
-                ? `Analyze clipboard URL: ${clipboardUrl}`
-                : "No valid URL in clipboard"
+                ? t(s.toolbar.pasteUrlReadyTooltip, { url: clipboardUrl })
+                : s.toolbar.pasteUrlEmptyTooltip
             }
           >
             <ClipboardPaste size={17} />
-            <span>Paste URL</span>
+            <span>{s.toolbar.pasteUrl}</span>
           </button>
 
           <button
             className="toolbar-btn"
             disabled={Boolean(runningJob) || (!media && activeQueueCount === 0)}
             onClick={() => void handleStartButton()}
-            title="Start download"
+            title={s.toolbar.startTooltip}
           >
             <Play size={17} />
-            <span>Start</span>
+            <span>{s.toolbar.start}</span>
           </button>
 
           <button
             className="toolbar-btn"
             disabled={!runningJob}
             onClick={() => void stopCurrentJob()}
-            title="Stop active job"
+            title={s.toolbar.stopTooltip}
           >
             <Square size={17} />
-            <span>Stop</span>
+            <span>{s.toolbar.stop}</span>
           </button>
 
           <button
             className="toolbar-btn"
             disabled={!media}
             onClick={() => void handleAddToQueue(false)}
-            title="Add current configuration to queue"
+            title={s.toolbar.addToQueueTooltip}
           >
             <Plus size={17} />
-            <span>Add to Queue</span>
+            <span>{s.toolbar.addToQueue}</span>
           </button>
         </div>
 
@@ -434,19 +489,19 @@ export function App() {
           <button
             className="toolbar-btn"
             onClick={() => void openQueueWindow()}
-            title="Open Queue window"
+            title={s.toolbar.queueTooltip}
           >
             <ListOrdered size={17} />
-            <span>Queue ({activeQueueCount})</span>
+            <span>{t(s.toolbar.queueCount, { count: activeQueueCount })}</span>
           </button>
 
           <button
             className="toolbar-btn"
             onClick={() => setSettingsOpen(true)}
-            title="Settings"
+            title={s.toolbar.settingsTooltip}
           >
             <Settings size={17} />
-            <span>Settings</span>
+            <span>{s.toolbar.settings}</span>
           </button>
         </div>
       </header>
@@ -455,7 +510,7 @@ export function App() {
         <div className="banner-info">
           <span>{updateBanner}</span>
           <button className="link-btn" onClick={() => setSettingsOpen(true)}>
-            Open Settings
+            {s.openSettings}
           </button>
         </div>
       )}
@@ -468,6 +523,7 @@ export function App() {
           onSelectPreset={(preset) => {
             setActivePresetId(preset.id);
             setJobConfig((prev) => applyPresetToJobConfig(preset, prev));
+            void setLastPresetId(preset.id);
           }}
           onPresetsChanged={refreshPresets}
         />
@@ -477,7 +533,7 @@ export function App() {
         <div className="drop-overlay">
           <div className="drop-overlay-card">
             <Link2 size={28} />
-            <strong>Drop URL to analyze</strong>
+            <strong>{s.dropOverlay}</strong>
           </div>
         </div>
       )}
@@ -486,10 +542,10 @@ export function App() {
       {!media ? (
         <main className="main-content">
           <div className="welcome-card">
-            <h1>DownShift</h1>
+            <h1>{s.name}</h1>
             <p className="subtitle">
-              Click <strong>Open URL</strong> or drag and drop a media URL here to
-              inspect streams.
+              {s.welcomeSubtitlePrefix} <strong>{s.toolbar.openUrl}</strong>{" "}
+              {s.welcomeSubtitleSuffix}
             </p>
 
             <div className="status-grid">
@@ -500,12 +556,12 @@ export function App() {
                   ) : (
                     <AlertCircle size={18} className="text-err" />
                   )}
-                  <strong>yt-dlp</strong>
+                  <strong>{s.ytDlpLabel}</strong>
                 </div>
                 <span className="status-detail">
                   {statuses?.yt_dlp.available
-                    ? `Ready (${statuses.yt_dlp.version})`
-                    : "Not configured — open Settings to download or select external path"}
+                    ? t(s.readyWithVersion, { version: statuses.yt_dlp.version ?? "" })
+                    : s.notConfiguredHint}
                 </span>
               </div>
 
@@ -516,12 +572,12 @@ export function App() {
                   ) : (
                     <AlertCircle size={18} className="text-err" />
                   )}
-                  <strong>FFmpeg</strong>
+                  <strong>{s.ffmpegLabel}</strong>
                 </div>
                 <span className="status-detail">
                   {statuses?.ffmpeg.available
-                    ? `Ready (${statuses.ffmpeg.version})`
-                    : "Not configured — open Settings to download or select external path"}
+                    ? t(s.readyWithVersion, { version: statuses.ffmpeg.version ?? "" })
+                    : s.notConfiguredHint}
                 </span>
               </div>
             </div>
@@ -535,7 +591,7 @@ export function App() {
                 }}
               >
                 <FolderPlus size={16} />
-                Open URL
+                {s.toolbar.openUrl}
               </button>
               {clipboardUrl && (
                 <button
@@ -544,7 +600,7 @@ export function App() {
                   disabled={analyzing}
                 >
                   <ClipboardPaste size={16} />
-                  Paste URL
+                  {s.toolbar.pasteUrl}
                 </button>
               )}
               <button
@@ -552,7 +608,7 @@ export function App() {
                 onClick={() => setSettingsOpen(true)}
               >
                 <Settings size={16} />
-                Settings
+                {s.toolbar.settings}
               </button>
             </div>
           </div>
@@ -608,7 +664,11 @@ export function App() {
             )}
           </div>
 
-          <DestinationBar config={jobConfig} onChange={setJobConfig} />
+          <DestinationBar
+            config={jobConfig}
+            defaultOutputDir={settings?.default_output_dir ?? ""}
+            onChange={setJobConfig}
+          />
         </main>
       )}
 
@@ -616,11 +676,11 @@ export function App() {
       <footer className="status-bar">
         <div className="status-bar-left">
           {analyzing ? (
-            <span>Analyzing URL...</span>
+            <span>{s.status.analyzing}</span>
           ) : runningJob ? (
             <>
               <span className="status-job-title" title={runningJob.title}>
-                {runningJob.phase ?? "Running"}: {runningJob.title}
+                {runningJob.phase ?? s.status.runningFallback}: {runningJob.title}
               </span>
               <div className="status-progress-wrap">
                 <div className="progress-track">
@@ -633,14 +693,14 @@ export function App() {
               <span>
                 {runningJob.progress_percent.toFixed(1)}%
                 {runningJob.speed ? ` • ${runningJob.speed}` : ""}
-                {runningJob.eta ? ` • ETA ${runningJob.eta}` : ""}
+                {runningJob.eta ? ` • ${s.status.etaPrefix} ${runningJob.eta}` : ""}
               </span>
             </>
           ) : (
-            <span>Idle</span>
+            <span>{s.status.idle}</span>
           )}
         </div>
-        <span>Binaries ready: {readyCount}/2</span>
+        <span>{t(s.status.binariesReady, { ready: readyCount })}</span>
       </footer>
 
       <OpenSourceModal

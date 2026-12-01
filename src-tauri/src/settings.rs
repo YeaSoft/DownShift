@@ -32,6 +32,7 @@ pub struct AppSettings {
     pub default_output_dir: String,
     pub check_updates_on_launch: bool,
     pub theme: ThemeMode,
+    pub last_preset_id: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -50,6 +51,7 @@ impl Default for AppSettings {
             default_output_dir,
             check_updates_on_launch: true,
             theme: ThemeMode::System,
+            last_preset_id: None,
         }
     }
 }
@@ -105,6 +107,7 @@ mod tests {
             default_output_dir: "/tmp/downloads".to_string(),
             check_updates_on_launch: false,
             theme: ThemeMode::Dark,
+            last_preset_id: Some("sys-multi-audio-mkv".to_string()),
         };
 
         save_settings(&file, &custom).expect("save should succeed");

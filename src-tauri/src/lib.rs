@@ -79,6 +79,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::save_settings,
+            commands::set_last_preset_id,
             commands::get_binary_statuses,
             commands::auto_detect_binaries,
             commands::verify_external_binary,

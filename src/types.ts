@@ -9,6 +9,7 @@ export interface AppSettings {
   default_output_dir: string;
   check_updates_on_launch: boolean;
   theme: ThemeMode;
+  last_preset_id: string | null;
 }
 
 export interface BinaryStatus {
@@ -84,6 +85,7 @@ export type MergeOutputFormat = "auto" | "mp4" | "mkv" | "webm";
 export type AudioExtractFormat = "mp3" | "m4a" | "flac" | "opus" | "wav";
 export type SponsorBlockMode = "off" | "mark" | "remove";
 export type CookiesMode = "none" | "browser" | "file";
+export type OverwriteMode = "default" | "skip" | "overwrite";
 
 export interface JobConfig {
   // Streams / Summary
@@ -101,6 +103,7 @@ export interface JobConfig {
   audio_quality: string;
   remux_video: string;
   recode_video: string;
+  overwrite_mode: OverwriteMode;
 
   // Subtitles
   sub_all: boolean;
@@ -148,6 +151,7 @@ export function createDefaultJobConfig(outputDir = ""): JobConfig {
     audio_quality: "",
     remux_video: "",
     recode_video: "",
+    overwrite_mode: "default",
     sub_all: false,
     sub_include_auto: false,
     sub_langs: [],
@@ -227,6 +231,7 @@ export interface PresetConfig {
   audio_quality: string;
   remux_video: string;
   recode_video: string;
+  overwrite_mode: OverwriteMode;
 
   sub_all: boolean;
   sub_include_auto: boolean;
@@ -267,6 +272,7 @@ export function jobConfigToPresetConfig(job: JobConfig): PresetConfig {
     audio_quality: job.audio_quality,
     remux_video: job.remux_video,
     recode_video: job.recode_video,
+    overwrite_mode: job.overwrite_mode,
     sub_all: job.sub_all,
     sub_include_auto: job.sub_include_auto,
     sub_embed: job.sub_embed,

@@ -1,6 +1,6 @@
 use crate::app_paths::AppPaths;
 use crate::command_builder::{
-    AudioExtractFormat, CookiesMode, MergeOutputFormat, SponsorBlockMode,
+    AudioExtractFormat, CookiesMode, MergeOutputFormat, OverwriteMode, SponsorBlockMode,
 };
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -28,6 +28,7 @@ pub struct PresetConfig {
     pub audio_quality: String,
     pub remux_video: String,
     pub recode_video: String,
+    pub overwrite_mode: OverwriteMode,
 
     pub sub_all: bool,
     pub sub_include_auto: bool,
@@ -60,6 +61,7 @@ impl Default for PresetConfig {
             audio_quality: String::new(),
             remux_video: String::new(),
             recode_video: String::new(),
+            overwrite_mode: OverwriteMode::Default,
             sub_all: false,
             sub_include_auto: false,
             sub_embed: true,

@@ -21,6 +21,7 @@ import {
   updateManagedYtDlp,
   verifyExternalBinary,
 } from "../api";
+import { strings, t } from "../i18n";
 import type {
   AppSettings,
   BinaryMode,
@@ -58,6 +59,7 @@ export function SettingsModal({
   const [ytDlpVerifyResult, setYtDlpVerifyResult] = useState<BinaryStatus | null>(null);
   const [ffmpegVerifyResult, setFfmpegVerifyResult] = useState<BinaryStatus | null>(null);
   const [detecting, setDetecting] = useState(false);
+  const s = strings.settingsModal;
 
   useEffect(() => {
     if (isOpen) {
@@ -187,29 +189,29 @@ export function SettingsModal({
   };
 
   const renderBinaryBadge = (status: BinaryStatus | null | undefined) => {
-    if (!status) return <span className="badge badge-muted">Checking...</span>;
+    if (!status) return <span className="badge badge-muted">{s.checking}</span>;
     if (status.available) {
       return (
         <span className="badge badge-ok" title={status.path}>
           <CheckCircle2 size={14} />
-          {status.version ?? "Available"}
+          {status.version ?? s.available}
         </span>
       );
     }
     return (
       <span className="badge badge-err" title={status.error ?? status.path}>
         <AlertCircle size={14} />
-        Not found
+        {s.notFound}
       </span>
     );
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Settings">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={s.title}>
       <div className="modal-card">
         <div className="modal-header">
-          <h2>Settings</h2>
-          <button className="icon-btn" onClick={handleCancel} aria-label="Close settings">
+          <h2>{s.title}</h2>
+          <button className="icon-btn" onClick={handleCancel} aria-label={s.closeLabel}>
             <X size={18} />
           </button>
         </div>
@@ -225,7 +227,7 @@ export function SettingsModal({
           {/* yt-dlp Section */}
           <section className="settings-section">
             <div className="section-header">
-              <h3>yt-dlp Binary</h3>
+              <h3>{s.ytDlpHeading}</h3>
               {renderBinaryBadge(
                 draft.yt_dlp_mode === "external" && ytDlpVerifyResult
                   ? ytDlpVerifyResult
@@ -241,7 +243,7 @@ export function SettingsModal({
                   checked={draft.yt_dlp_mode === "managed"}
                   onChange={() => handleModeChange("yt_dlp", "managed")}
                 />
-                <span>Managed (in-app)</span>
+                <span>{s.managedMode}</span>
               </label>
               <label className="radio-option">
                 <input
@@ -250,7 +252,7 @@ export function SettingsModal({
                   checked={draft.yt_dlp_mode === "external"}
                   onChange={() => handleModeChange("yt_dlp", "external")}
                 />
-                <span>External path</span>
+                <span>{s.externalMode}</span>
               </label>
             </div>
 
@@ -262,10 +264,12 @@ export function SettingsModal({
                   disabled={ytDlpBusy}
                 >
                   <RefreshCw size={15} className={ytDlpBusy ? "spin" : ""} />
-                  {ytDlpBusy ? "Updating yt-dlp..." : "Download / Update yt-dlp"}
+                  {ytDlpBusy ? s.updatingYtDlp : s.updateYtDlp}
                 </button>
                 {latestYtDlp && (
-                  <span className="hint-text">Latest: {latestYtDlp.tag_name}</span>
+                  <span className="hint-text">
+                    {t(s.latestTag, { tag: latestYtDlp.tag_name })}
+                  </span>
                 )}
               </div>
             ) : (
@@ -280,19 +284,19 @@ export function SettingsModal({
                       yt_dlp_external_path: e.target.value,
                     }))
                   }
-                  placeholder="/opt/homebrew/bin/yt-dlp (or leave blank for PATH)"
+                  placeholder={s.ytDlpPlaceholder}
                 />
                 <button
                   className="btn btn-secondary"
                   onClick={() => handleBrowseExecutable(false)}
                 >
-                  Browse
+                  {s.browse}
                 </button>
                 <button
                   className="btn btn-secondary"
                   onClick={() => handleVerifyExternal(false)}
                 >
-                  Verify
+                  {s.verify}
                 </button>
               </div>
             )}
@@ -301,7 +305,7 @@ export function SettingsModal({
           {/* ffmpeg Section */}
           <section className="settings-section">
             <div className="section-header">
-              <h3>FFmpeg Binary</h3>
+              <h3>{s.ffmpegHeading}</h3>
               {renderBinaryBadge(
                 draft.ffmpeg_mode === "external" && ffmpegVerifyResult
                   ? ffmpegVerifyResult
@@ -317,7 +321,7 @@ export function SettingsModal({
                   checked={draft.ffmpeg_mode === "managed"}
                   onChange={() => handleModeChange("ffmpeg", "managed")}
                 />
-                <span>Managed (in-app)</span>
+                <span>{s.managedMode}</span>
               </label>
               <label className="radio-option">
                 <input
@@ -326,7 +330,7 @@ export function SettingsModal({
                   checked={draft.ffmpeg_mode === "external"}
                   onChange={() => handleModeChange("ffmpeg", "external")}
                 />
-                <span>External path</span>
+                <span>{s.externalMode}</span>
               </label>
             </div>
 
@@ -338,7 +342,7 @@ export function SettingsModal({
                   disabled={ffmpegBusy}
                 >
                   <Download size={15} className={ffmpegBusy ? "pulse" : ""} />
-                  {ffmpegBusy ? "Installing FFmpeg..." : "Download / Reinstall FFmpeg"}
+                  {ffmpegBusy ? s.installingFfmpeg : s.installFfmpeg}
                 </button>
               </div>
             ) : (
@@ -353,19 +357,19 @@ export function SettingsModal({
                       ffmpeg_external_path: e.target.value,
                     }))
                   }
-                  placeholder="/opt/homebrew/bin/ffmpeg (or leave blank for PATH)"
+                  placeholder={s.ffmpegPlaceholder}
                 />
                 <button
                   className="btn btn-secondary"
                   onClick={() => handleBrowseExecutable(true)}
                 >
-                  Browse
+                  {s.browse}
                 </button>
                 <button
                   className="btn btn-secondary"
                   onClick={() => handleVerifyExternal(true)}
                 >
-                  Verify
+                  {s.verify}
                 </button>
               </div>
             )}
@@ -373,10 +377,10 @@ export function SettingsModal({
 
           {/* General Section */}
           <section className="settings-section">
-            <h3>General</h3>
+            <h3>{s.generalHeading}</h3>
 
             <div className="field-group">
-              <label className="field-label">Default Output Folder</label>
+              <label className="field-label">{s.defaultOutputFolder}</label>
               <div className="path-row">
                 <input
                   type="text"
@@ -388,7 +392,7 @@ export function SettingsModal({
                 />
                 <button className="btn btn-secondary" onClick={handleBrowseOutputDir}>
                   <FolderOpen size={15} />
-                  Choose
+                  {s.choose}
                 </button>
               </div>
             </div>
@@ -404,11 +408,11 @@ export function SettingsModal({
                   }))
                 }
               />
-              <span>Check for yt-dlp updates on launch</span>
+              <span>{s.checkUpdatesOnLaunch}</span>
             </label>
 
             <div className="field-group">
-              <label className="field-label">Appearance</label>
+              <label className="field-label">{s.appearance}</label>
               <div className="theme-selector">
                 <button
                   type="button"
@@ -416,7 +420,7 @@ export function SettingsModal({
                   onClick={() => handleThemeChange("system")}
                 >
                   <Monitor size={15} />
-                  System
+                  {s.themeSystem}
                 </button>
                 <button
                   type="button"
@@ -424,7 +428,7 @@ export function SettingsModal({
                   onClick={() => handleThemeChange("light")}
                 >
                   <Sun size={15} />
-                  Light
+                  {s.themeLight}
                 </button>
                 <button
                   type="button"
@@ -432,7 +436,7 @@ export function SettingsModal({
                   onClick={() => handleThemeChange("dark")}
                 >
                   <Moon size={15} />
-                  Dark
+                  {s.themeDark}
                 </button>
               </div>
             </div>
@@ -445,18 +449,18 @@ export function SettingsModal({
             className="btn btn-secondary"
             onClick={() => void handleAutoDetect()}
             disabled={detecting || saving}
-            title="Search PATH and common OS package manager directories"
+            title={s.autoDetectTooltip}
           >
             <Wand2 size={15} />
-            {detecting ? "Detecting..." : "Auto-Detect"}
+            {detecting ? s.detecting : s.autoDetect}
           </button>
 
           <div style={{ display: "flex", gap: 10 }}>
             <button className="btn btn-secondary" onClick={handleCancel}>
-              Cancel
+              {s.cancel}
             </button>
             <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
+              {saving ? s.saving : s.save}
             </button>
           </div>
         </div>

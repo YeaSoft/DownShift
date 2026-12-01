@@ -8,6 +8,7 @@ import {
   pickSaveJsonFile,
   saveUserPreset,
 } from "../api";
+import { strings, t } from "../i18n";
 import {
   jobConfigToPresetConfig,
   type JobConfig,
@@ -34,6 +35,7 @@ export function PresetBar({
   const [presetCategory, setPresetCategory] = useState("Custom");
   const [updateExisting, setUpdateExisting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const s = strings.presetBar;
 
   const systemPresets = presets.filter((p) => p.built_in);
   const userPresets = presets.filter((p) => !p.built_in);
@@ -71,7 +73,7 @@ export function PresetBar({
       );
       setSaveModalOpen(false);
       await onPresetsChanged(saved.id);
-      showNotice(`Saved "${saved.name}"`);
+      showNotice(t(s.savedNotice, { name: saved.name }));
     } catch (err) {
       showNotice(err instanceof Error ? err.message : String(err));
     }
@@ -82,7 +84,7 @@ export function PresetBar({
     try {
       await deleteUserPreset(activePreset.id);
       await onPresetsChanged(systemPresets[0]?.id);
-      showNotice(`Deleted "${activePreset.name}"`);
+      showNotice(t(s.deletedNotice, { name: activePreset.name }));
     } catch (err) {
       showNotice(err instanceof Error ? err.message : String(err));
     }
@@ -90,14 +92,14 @@ export function PresetBar({
 
   const handleExport = async () => {
     if (userPresets.length === 0) {
-      showNotice("No user presets to export.");
+      showNotice(s.noUserPresetsToExport);
       return;
     }
     const path = await pickSaveJsonFile();
     if (!path) return;
     try {
       const count = await exportUserPresets(path);
-      showNotice(`Exported ${count} preset${count === 1 ? "" : "s"}`);
+      showNotice(t(s.exportedNotice, { count }));
     } catch (err) {
       showNotice(err instanceof Error ? err.message : String(err));
     }
@@ -109,9 +111,7 @@ export function PresetBar({
     try {
       const imported = await importUserPresets(path);
       await onPresetsChanged(imported[0]?.id);
-      showNotice(
-        `Imported ${imported.length} preset${imported.length === 1 ? "" : "s"}`
-      );
+      showNotice(t(s.importedNotice, { count: imported.length }));
     } catch (err) {
       showNotice(err instanceof Error ? err.message : String(err));
     }
@@ -123,7 +123,7 @@ export function PresetBar({
         <div className="preset-bar-left">
           <span className="preset-label">
             <Bookmark size={14} />
-            Preset:
+            {s.label}
           </span>
 
           <select
@@ -135,7 +135,7 @@ export function PresetBar({
             }}
           >
             {systemPresets.length > 0 && (
-              <optgroup label="System Presets">
+              <optgroup label={s.systemGroup}>
                 {systemPresets.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -144,7 +144,7 @@ export function PresetBar({
               </optgroup>
             )}
             {userPresets.length > 0 && (
-              <optgroup label="User Presets">
+              <optgroup label={s.userGroup}>
                 {userPresets.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -157,17 +157,17 @@ export function PresetBar({
           <button
             className="btn btn-secondary btn-sm"
             onClick={openSaveDialog}
-            title="Save current settings as a preset"
+            title={s.savePresetTooltip}
           >
             <Plus size={14} />
-            Save Preset
+            {s.savePreset}
           </button>
 
           {activePreset && !activePreset.built_in && (
             <button
               className="btn btn-secondary btn-sm"
               onClick={() => void handleDelete()}
-              title="Delete selected user preset"
+              title={s.deleteTooltip}
             >
               <Trash2 size={14} />
             </button>
@@ -179,32 +179,32 @@ export function PresetBar({
           <button
             className="btn btn-secondary btn-sm"
             onClick={() => void handleImport()}
-            title="Import user presets from JSON"
+            title={s.importTooltip}
           >
             <Upload size={14} />
-            Import
+            {s.importLabel}
           </button>
           <button
             className="btn btn-secondary btn-sm"
             onClick={() => void handleExport()}
             disabled={userPresets.length === 0}
-            title="Export user presets to JSON"
+            title={s.exportTooltip}
           >
             <Download size={14} />
-            Export
+            {s.exportLabel}
           </button>
         </div>
       </div>
 
       {saveModalOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Save Preset">
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={s.modalTitle}>
           <div className="modal-card modal-card-sm">
             <div className="modal-header">
-              <h2>Save Preset</h2>
+              <h2>{s.modalTitle}</h2>
               <button
                 className="icon-btn"
                 onClick={() => setSaveModalOpen(false)}
-                aria-label="Close Save Preset dialog"
+                aria-label={s.closeLabel}
               >
                 <X size={18} />
               </button>
@@ -219,7 +219,7 @@ export function PresetBar({
                         checked={updateExisting}
                         onChange={() => setUpdateExisting(true)}
                       />
-                      <span>Update &ldquo;{activePreset.name}&rdquo;</span>
+                      <span>{t(s.updateExisting, { name: activePreset.name })}</span>
                     </label>
                     <label className="radio-option">
                       <input
@@ -227,14 +227,14 @@ export function PresetBar({
                         checked={!updateExisting}
                         onChange={() => setUpdateExisting(false)}
                       />
-                      <span>Save as New</span>
+                      <span>{s.saveAsNew}</span>
                     </label>
                   </div>
                 )}
 
                 <div className="field-group">
                   <label className="field-label" htmlFor="preset-name-input">
-                    Preset Name
+                    {s.nameLabel}
                   </label>
                   <input
                     id="preset-name-input"
@@ -242,7 +242,7 @@ export function PresetBar({
                     className="text-input"
                     value={presetName}
                     onChange={(e) => setPresetName(e.target.value)}
-                    placeholder="e.g. ARTE Multi-Audio MKV"
+                    placeholder={s.namePlaceholder}
                     required
                     autoFocus
                   />
@@ -250,7 +250,7 @@ export function PresetBar({
 
                 <div className="field-group">
                   <label className="field-label" htmlFor="preset-cat-input">
-                    Category
+                    {s.categoryLabel}
                   </label>
                   <input
                     id="preset-cat-input"
@@ -258,7 +258,7 @@ export function PresetBar({
                     className="text-input"
                     value={presetCategory}
                     onChange={(e) => setPresetCategory(e.target.value)}
-                    placeholder="Custom"
+                    placeholder={s.categoryPlaceholder}
                   />
                 </div>
               </div>
@@ -268,10 +268,10 @@ export function PresetBar({
                   className="btn btn-secondary"
                   onClick={() => setSaveModalOpen(false)}
                 >
-                  Cancel
+                  {s.cancel}
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Save
+                  {s.save}
                 </button>
               </div>
             </form>

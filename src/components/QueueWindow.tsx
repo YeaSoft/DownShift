@@ -29,6 +29,7 @@ import {
   startQueue,
   stopCurrentJob,
 } from "../api";
+import { strings, t } from "../i18n";
 import type {
   JobLogEvent,
   JobProgressEvent,
@@ -53,6 +54,7 @@ export function QueueWindow() {
   const draggedIdRef = useRef<string | null>(null);
   const dragOverIdRef = useRef<string | null>(null);
   const logEndRef = useRef<HTMLDivElement>(null);
+  const s = strings.queueWindow;
 
   useEffect(() => {
     if (!draggedId) return;
@@ -193,12 +195,12 @@ export function QueueWindow() {
               onClick={() => void startQueue()}
             >
               <Play size={16} />
-              <span>Start Queue</span>
+              <span>{s.startQueue}</span>
             </button>
           ) : (
             <button className="toolbar-btn" onClick={() => void pauseQueue()}>
               <Pause size={16} />
-              <span>Pause Queue</span>
+              <span>{s.pauseQueue}</span>
             </button>
           )}
 
@@ -208,11 +210,11 @@ export function QueueWindow() {
             onClick={() => void stopCurrentJob()}
           >
             <Square size={16} />
-            <span>Stop</span>
+            <span>{s.stop}</span>
           </button>
 
           <span className={`badge ${snapshot.paused ? "badge-muted" : "badge-ok"}`}>
-            {snapshot.paused ? "Not Running" : "Running"}
+            {snapshot.paused ? s.notRunning : s.running}
           </span>
         </div>
 
@@ -227,7 +229,7 @@ export function QueueWindow() {
             }
           >
             <Trash2 size={16} />
-            <span>Clear Finished</span>
+            <span>{s.clearFinished}</span>
           </button>
 
           <button
@@ -236,7 +238,7 @@ export function QueueWindow() {
             disabled={!snapshot.jobs.some((j) => j.status !== "running")}
           >
             <Trash2 size={16} />
-            <span>Clear All</span>
+            <span>{s.clearAll}</span>
           </button>
         </div>
       </header>
@@ -244,9 +246,7 @@ export function QueueWindow() {
       <div className="queue-layout">
         <div className="queue-list-pane">
           {snapshot.jobs.length === 0 ? (
-            <div className="empty-table">
-              Queue is empty. Add a job from the main window.
-            </div>
+            <div className="empty-table">{s.empty}</div>
           ) : (
             snapshot.jobs.map((job) => {
               const isSelected = selectedJob?.id === job.id;
@@ -264,14 +264,14 @@ export function QueueWindow() {
                     <>
                       <button
                         className="icon-btn"
-                        title="Move Up"
+                        title={s.moveUp}
                         onClick={() => void moveQueueJob(job.id, -1)}
                       >
                         <ArrowUp size={14} />
                       </button>
                       <button
                         className="icon-btn"
-                        title="Move Down"
+                        title={s.moveDown}
                         onClick={() => void moveQueueJob(job.id, 1)}
                       >
                         <ArrowDown size={14} />
@@ -282,7 +282,7 @@ export function QueueWindow() {
                   {(job.status === "failed" || job.status === "cancelled") && (
                     <button
                       className="icon-btn"
-                      title="Retry"
+                      title={s.retry}
                       onClick={() => void retryQueueJob(job.id)}
                     >
                       <RotateCcw size={14} />
@@ -292,7 +292,7 @@ export function QueueWindow() {
                   {job.status === "completed" && (
                     <button
                       className="icon-btn"
-                      title="Reveal in Finder / Explorer"
+                      title={s.reveal}
                       onClick={() =>
                         void revealInFileManager(
                           job.final_file_path ?? job.output_path
@@ -307,14 +307,14 @@ export function QueueWindow() {
                     <>
                       <button
                         className="icon-btn"
-                        title="Edit in Main Window"
+                        title={s.editInMain}
                         onClick={() => void editQueueJob(job.id)}
                       >
                         <Pencil size={14} />
                       </button>
                       <button
                         className="icon-btn"
-                        title="Remove"
+                        title={s.remove}
                         onClick={() => void removeQueueJob(job.id)}
                       >
                         <Trash2 size={14} />
@@ -338,7 +338,7 @@ export function QueueWindow() {
                 >
                   <div
                     className={`queue-grip ${isPending ? "draggable" : "disabled"}`}
-                    title={isPending ? "Drag to reorder" : "Only pending items can be reordered"}
+                    title={isPending ? s.dragToReorder : s.onlyPendingReorder}
                     onPointerDown={(e) => {
                       if (!isPending || e.button !== 0) return;
                       e.preventDefault();
@@ -406,13 +406,13 @@ export function QueueWindow() {
               className={`tab-btn ${detailTab === "command" ? "active" : ""}`}
               onClick={() => setDetailTab("command")}
             >
-              Command Line
+              {s.tabCommand}
             </button>
             <button
               className={`tab-btn ${detailTab === "logs" ? "active" : ""}`}
               onClick={() => setDetailTab("logs")}
             >
-              Activity Log ({selectedJob?.logs.length ?? 0})
+              {t(s.tabLogs, { count: selectedJob?.logs.length ?? 0 })}
             </button>
           </div>
 
@@ -423,17 +423,17 @@ export function QueueWindow() {
               </div>
             )}
             {!selectedJob ? (
-              <p className="hint-text">Select a job to inspect its command and logs.</p>
+              <p className="hint-text">{s.selectJobPrompt}</p>
             ) : detailTab === "command" ? (
               <div className="tab-grid">
                 <div className="section-header">
-                  <strong>Resolved yt-dlp Command</strong>
+                  <strong>{s.resolvedCommandHeading}</strong>
                   <button
                     className="btn btn-secondary"
                     onClick={() => void handleCopyCommand(selectedJob.resolved_command)}
                   >
                     {copied ? <Check size={14} /> : <Copy size={14} />}
-                    {copied ? "Copied" : "Copy"}
+                    {copied ? s.copied : s.copy}
                   </button>
                 </div>
                 <pre className="command-preview-box">
@@ -443,7 +443,7 @@ export function QueueWindow() {
             ) : (
               <pre className="activity-log-box">
                 {selectedJob.logs.length === 0
-                  ? "No log output yet."
+                  ? s.noLogsYet
                   : selectedJob.logs.join("\n")}
                 <div ref={logEndRef} />
               </pre>

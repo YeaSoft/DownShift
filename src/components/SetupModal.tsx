@@ -12,6 +12,7 @@ import {
   saveSettings,
   updateManagedYtDlp,
 } from "../api";
+import { strings, t } from "../i18n";
 import type { AppSettings, CombinedBinaryStatuses } from "../types";
 
 interface SetupModalProps {
@@ -34,6 +35,7 @@ export function SetupModal({
   const [downloading, setDownloading] = useState(false);
   const [progressMsg, setProgressMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const s = strings.setupModal;
 
   if (!isOpen) return null;
 
@@ -52,15 +54,15 @@ export function SetupModal({
       await saveSettings(updatedSettings);
 
       if (missingYtDlp) {
-        setProgressMsg("Downloading yt-dlp...");
+        setProgressMsg(s.downloadingYtDlp);
         await updateManagedYtDlp();
       }
       if (missingFfmpeg) {
-        setProgressMsg("Downloading and extracting FFmpeg...");
+        setProgressMsg(s.downloadingFfmpeg);
         await installManagedFfmpeg();
       }
 
-      setProgressMsg("Verifying installed tools...");
+      setProgressMsg(s.verifyingTools);
       await onSetupComplete(updatedSettings);
       onClose();
     } catch (e) {
@@ -76,16 +78,16 @@ export function SetupModal({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Welcome Setup"
+      aria-label={s.title}
     >
       <div className="modal-card modal-card-sm">
         <div className="modal-header">
-          <h2>Welcome to DownShift — Tool Setup</h2>
+          <h2>{s.title}</h2>
           <button
             className="icon-btn"
             onClick={onClose}
             disabled={downloading}
-            aria-label="Close setup"
+            aria-label={s.closeLabel}
           >
             <X size={18} />
           </button>
@@ -93,8 +95,7 @@ export function SetupModal({
 
         <div className="modal-body">
           <p className="hint-text" style={{ margin: 0 }}>
-            DownShift checked your system PATH and common installation folders.
-            Some required tools were not found automatically:
+            {s.intro}
           </p>
 
           {error && (
@@ -112,12 +113,15 @@ export function SetupModal({
                 ) : (
                   <AlertCircle size={18} className="text-err" />
                 )}
-                <strong>yt-dlp</strong>
+                <strong>{strings.app.ytDlpLabel}</strong>
               </div>
               <span className="status-detail">
                 {statuses.yt_dlp.available
-                  ? `Found: ${statuses.yt_dlp.path} (${statuses.yt_dlp.version ?? "ready"})`
-                  : "Not found — will be downloaded as Managed (in-app)"}
+                  ? t(s.foundStatus, {
+                      path: statuses.yt_dlp.path,
+                      version: statuses.yt_dlp.version ?? s.readyFallback,
+                    })
+                  : s.missingStatus}
               </span>
             </div>
 
@@ -128,12 +132,15 @@ export function SetupModal({
                 ) : (
                   <AlertCircle size={18} className="text-err" />
                 )}
-                <strong>FFmpeg</strong>
+                <strong>{strings.app.ffmpegLabel}</strong>
               </div>
               <span className="status-detail">
                 {statuses.ffmpeg.available
-                  ? `Found: ${statuses.ffmpeg.path} (${statuses.ffmpeg.version ?? "ready"})`
-                  : "Not found — will be downloaded as Managed (in-app)"}
+                  ? t(s.foundStatus, {
+                      path: statuses.ffmpeg.path,
+                      version: statuses.ffmpeg.version ?? s.readyFallback,
+                    })
+                  : s.missingStatus}
               </span>
             </div>
           </div>
@@ -153,7 +160,7 @@ export function SetupModal({
             onClick={onClose}
             disabled={downloading}
           >
-            Skip for Now
+            {s.skipForNow}
           </button>
 
           <div style={{ display: "flex", gap: 8 }}>
@@ -167,7 +174,7 @@ export function SetupModal({
               disabled={downloading}
             >
               <Settings size={15} />
-              Choose Manually...
+              {s.chooseManually}
             </button>
             <button
               type="button"
@@ -178,12 +185,12 @@ export function SetupModal({
               {downloading ? (
                 <>
                   <Loader2 size={15} className="spin" />
-                  Downloading...
+                  {s.downloading}
                 </>
               ) : (
                 <>
                   <Download size={15} />
-                  Download Missing Tools
+                  {s.downloadMissing}
                 </>
               )}
             </button>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertCircle, Check, Copy } from "lucide-react";
+import { strings } from "../i18n";
 import type { CommandPreview, JobConfig } from "../types";
 
 interface AdvancedTabProps {
@@ -16,6 +17,7 @@ export function AdvancedTab({
   onChange,
 }: AdvancedTabProps) {
   const [copied, setCopied] = useState(false);
+  const s = strings.advancedTab;
 
   const handleCopy = async () => {
     if (!preview?.formatted) return;
@@ -31,17 +33,17 @@ export function AdvancedTab({
   return (
     <div className="tab-grid">
       <section className="panel-card">
-        <h3>Custom Extra CLI Arguments</h3>
+        <h3>{s.extraArgsHeading}</h3>
         <div className="field-group">
           <label className="field-label" htmlFor="extra-args">
-            Extra yt-dlp flags (supports quotes)
+            {s.extraArgsLabel}
           </label>
           <input
             id="extra-args"
             type="text"
             className="text-input mono"
             value={config.extra_args}
-            placeholder='e.g. --geo-bypass --add-header "X-Custom:1"'
+            placeholder={s.extraArgsPlaceholder}
             onChange={(e) =>
               onChange((prev) => ({ ...prev, extra_args: e.target.value }))
             }
@@ -51,7 +53,7 @@ export function AdvancedTab({
 
       <section className="panel-card">
         <div className="section-header">
-          <h3>Live Command Preview</h3>
+          <h3>{s.previewHeading}</h3>
           <button
             type="button"
             className="btn btn-secondary"
@@ -59,7 +61,7 @@ export function AdvancedTab({
             disabled={!preview?.formatted || Boolean(previewError)}
           >
             {copied ? <Check size={15} /> : <Copy size={15} />}
-            {copied ? "Copied" : "Copy Command"}
+            {copied ? s.copied : s.copyCommand}
           </button>
         </div>
 

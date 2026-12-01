@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, ClipboardPaste, Loader2, Search, X } from "lucide-react";
 import { readClipboardText } from "../api";
+import { strings } from "../i18n";
 import { isValidHttpUrl } from "../utils/format";
 
 interface OpenSourceModalProps {
@@ -20,6 +21,7 @@ export function OpenSourceModal({
 }: OpenSourceModalProps) {
   const [url, setUrl] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const s = strings.openUrlModal;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -48,15 +50,15 @@ export function OpenSourceModal({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Open URL">
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={s.title}>
       <div className="modal-card modal-card-sm">
         <div className="modal-header">
-          <h2>Open URL</h2>
+          <h2>{s.title}</h2>
           <button
             className="icon-btn"
             onClick={onClose}
             disabled={analyzing}
-            aria-label="Close Open URL dialog"
+            aria-label={s.closeLabel}
           >
             <X size={18} />
           </button>
@@ -73,7 +75,7 @@ export function OpenSourceModal({
 
             <div className="field-group">
               <label className="field-label" htmlFor="source-url-input">
-                Media URL (single video)
+                {s.urlLabel}
               </label>
               <div className="path-row">
                 <input
@@ -83,7 +85,7 @@ export function OpenSourceModal({
                   className="text-input"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://www.arte.tv/de/videos/..."
+                  placeholder={s.urlPlaceholder}
                   disabled={analyzing}
                   required
                 />
@@ -92,15 +94,13 @@ export function OpenSourceModal({
                   className="btn btn-secondary"
                   onClick={handlePaste}
                   disabled={analyzing}
-                  title="Paste from Clipboard"
+                  title={s.pasteTooltip}
                 >
                   <ClipboardPaste size={15} />
-                  Paste
+                  {s.paste}
                 </button>
               </div>
-              <span className="hint-text">
-                Tip: You can also drag and drop a link directly onto the main window.
-              </span>
+              <span className="hint-text">{s.dropTip}</span>
             </div>
           </div>
 
@@ -111,7 +111,7 @@ export function OpenSourceModal({
               onClick={onClose}
               disabled={analyzing}
             >
-              Cancel
+              {s.cancel}
             </button>
             <button
               type="submit"
@@ -121,12 +121,12 @@ export function OpenSourceModal({
               {analyzing ? (
                 <>
                   <Loader2 size={15} className="spin" />
-                  Analyzing...
+                  {s.analyzing}
                 </>
               ) : (
                 <>
                   <Search size={15} />
-                  Analyze
+                  {s.analyze}
                 </>
               )}
             </button>

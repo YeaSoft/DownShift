@@ -1,3 +1,4 @@
+import { strings, t } from "../i18n";
 import type { JobConfig, MediaInfo } from "../types";
 
 interface SubtitlesTabProps {
@@ -7,8 +8,9 @@ interface SubtitlesTabProps {
 }
 
 export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
+  const s = strings.subtitlesTab;
   const visibleSubtitles = media.subtitles.filter(
-    (s) => config.sub_include_auto || !s.is_auto
+    (sub) => config.sub_include_auto || !sub.is_auto
   );
 
   const handleToggleLang = (lang: string) => {
@@ -26,7 +28,7 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
   return (
     <div className="tab-grid">
       <section className="panel-card">
-        <h3>Subtitle Options</h3>
+        <h3>{s.optionsHeading}</h3>
 
         <label className="checkbox-row">
           <input
@@ -36,7 +38,7 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
               onChange((prev) => ({ ...prev, sub_all: e.target.checked }))
             }
           />
-          <span>Select All Subtitles (--all-subs)</span>
+          <span>{s.selectAllLabel}</span>
         </label>
 
         <label className="checkbox-row">
@@ -50,13 +52,13 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
               }))
             }
           />
-          <span>Include auto-generated captions (--write-auto-subs)</span>
+          <span>{s.includeAutoLabel}</span>
         </label>
 
         <div className="field-group">
-          <label className="field-label">Delivery Mode</label>
+          <label className="field-label">{s.deliveryLabel}</label>
           <div className="radio-row">
-            <label className="radio-option">
+            <label className="radio-option" title={s.embedTooltip}>
               <input
                 type="radio"
                 name="sub-delivery"
@@ -65,9 +67,9 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
                   onChange((prev) => ({ ...prev, sub_embed: true }))
                 }
               />
-              <span>Embed in video container (--embed-subs)</span>
+              <span>{s.embedMode}</span>
             </label>
-            <label className="radio-option">
+            <label className="radio-option" title={s.externalTooltip}>
               <input
                 type="radio"
                 name="sub-delivery"
@@ -76,24 +78,29 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
                   onChange((prev) => ({ ...prev, sub_embed: false }))
                 }
               />
-              <span>Save as external files (--write-subs)</span>
+              <span>{s.externalMode}</span>
             </label>
           </div>
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="sub-convert">
-            Convert Subtitles (--convert-subs)
+          <label
+            className="field-label"
+            htmlFor="sub-convert"
+            title={s.convertTooltip}
+          >
+            {s.convertLabel}
           </label>
           <select
             id="sub-convert"
             className="text-input"
+            title={s.convertTooltip}
             value={config.sub_convert}
             onChange={(e) =>
               onChange((prev) => ({ ...prev, sub_convert: e.target.value }))
             }
           >
-            <option value="">None (keep original)</option>
+            <option value="">{s.convertNone}</option>
             <option value="srt">SRT (.srt)</option>
             <option value="vtt">WebVTT (.vtt)</option>
             <option value="ass">ASS (.ass)</option>
@@ -104,7 +111,7 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
         {!config.sub_embed && (
           <div className="field-group">
             <label className="field-label" htmlFor="sub-format">
-              External Subtitle Format
+              {s.externalFormatLabel}
             </label>
             <select
               id="sub-format"
@@ -125,16 +132,14 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
 
       <section className="panel-card">
         <div className="section-header">
-          <h3>Available Subtitle Tracks ({visibleSubtitles.length})</h3>
+          <h3>{t(s.availableHeading, { count: visibleSubtitles.length })}</h3>
           {config.sub_all && (
-            <span className="badge badge-ok">All selected (--all-subs)</span>
+            <span className="badge badge-ok">{s.allSelectedBadge}</span>
           )}
         </div>
 
         {visibleSubtitles.length === 0 ? (
-          <p className="hint-text">
-            No subtitle tracks available for the current filter.
-          </p>
+          <p className="hint-text">{s.noSubtitles}</p>
         ) : (
           <div className="sub-list">
             {visibleSubtitles.map((sub) => {
@@ -154,7 +159,7 @@ export function SubtitlesTab({ media, config, onChange }: SubtitlesTabProps) {
                   <span className="mono">{sub.lang}</span>
                   <span>{sub.name ?? sub.lang}</span>
                   {sub.is_auto && (
-                    <span className="badge badge-muted">Auto</span>
+                    <span className="badge badge-muted">{s.autoBadge}</span>
                   )}
                 </label>
               );

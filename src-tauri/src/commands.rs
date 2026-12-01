@@ -32,6 +32,16 @@ pub fn save_settings(
 }
 
 #[tauri::command]
+pub fn set_last_preset_id(
+    paths: State<'_, AppPaths>,
+    preset_id: Option<String>,
+) -> Result<(), String> {
+    let mut current = settings::load_settings(&paths.settings_file)?;
+    current.last_preset_id = preset_id;
+    settings::save_settings(&paths.settings_file, &current)
+}
+
+#[tauri::command]
 pub async fn get_binary_statuses(
     paths: State<'_, AppPaths>,
 ) -> Result<CombinedBinaryStatuses, String> {

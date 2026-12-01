@@ -41,6 +41,15 @@ pub enum CookiesMode {
     File,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum OverwriteMode {
+    #[default]
+    Default,
+    Skip,
+    Overwrite,
+}
+
 /// Complete job configuration state shared between the UI and Rust command builder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -60,6 +69,7 @@ pub struct JobConfig {
     pub audio_quality: String,
     pub remux_video: String,
     pub recode_video: String,
+    pub overwrite_mode: OverwriteMode,
 
     // Subtitles
     pub sub_all: bool,
@@ -103,6 +113,7 @@ impl Default for JobConfig {
             audio_quality: String::new(),
             remux_video: String::new(),
             recode_video: String::new(),
+            overwrite_mode: OverwriteMode::Default,
             sub_all: false,
             sub_include_auto: false,
             sub_langs: Vec::new(),
@@ -304,6 +315,12 @@ pub fn build_yt_dlp_args_checked(config: &JobConfig) -> Result<Vec<String>, Stri
             args.push("--recode-video".to_string());
             args.push(config.recode_video.trim().to_string());
         }
+    }
+
+    match config.overwrite_mode {
+        OverwriteMode::Default => {}
+        OverwriteMode::Skip => args.push("--no-overwrites".to_string()),
+        OverwriteMode::Overwrite => args.push("--force-overwrites".to_string()),
     }
 
     // 3. Subtitles
@@ -566,5 +583,19 @@ mod tests {
         cfg.extra_args = r#"--add-header "unclosed"#.to_string();
         let err = build_yt_dlp_args_checked(&cfg).unwrap_err();
         assert!(err.contains("Unclosed quote"));
+    }
+
+    #[test]
+    fn builds_overwrite_flags() {
+        let mut cfg = base_config();
+        cfg.overwrite_mode = OverwriteMode::Skip;
+        assert!(build_yt_dlp_args_checked(&cfg)
+            .unwrap()
+            .contains(&"--no-overwrites".to_string()));
+
+        cfg.overwrite_mode = OverwriteMode::Overwrite;
+        assert!(build_yt_dlp_args_checked(&cfg)
+            .unwrap()
+            .contains(&"--force-overwrites".to_string()));
     }
 }

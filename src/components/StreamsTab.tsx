@@ -1,4 +1,5 @@
 import { Layers } from "lucide-react";
+import { strings, t } from "../i18n";
 import type { CommandPreview, JobConfig, MediaInfo, StreamFormat } from "../types";
 import { formatBytes } from "../utils/format";
 
@@ -15,6 +16,8 @@ export function StreamsTab({
   commandPreview,
   onChange,
 }: StreamsTabProps) {
+  const s = strings.streamsTab;
+
   const videoStreams = media.formats.filter((f) => f.kind === "video_only");
   const audioStreams = media.formats.filter((f) => f.kind === "audio_only");
   const combinedStreams = media.formats.filter((f) => f.kind === "combined");
@@ -76,21 +79,21 @@ export function StreamsTab({
       </div>
 
       {streams.length === 0 ? (
-        <div className="empty-table">No {title.toLowerCase()} reported.</div>
+        <div className="empty-table">{t(s.emptyTable, { title: title.toLowerCase() })}</div>
       ) : (
         <div className="table-wrap">
           <table className="stream-table">
             <thead>
               <tr>
                 <th style={{ width: 36 }}></th>
-                <th>ID</th>
-                <th>Container</th>
-                <th>Resolution / FPS</th>
-                <th>Codecs</th>
-                <th>Lang</th>
-                <th>Bitrate</th>
-                <th>Size</th>
-                <th>Note</th>
+                <th>{s.colId}</th>
+                <th>{s.colContainer}</th>
+                <th>{s.colResolution}</th>
+                <th>{s.colCodecs}</th>
+                <th>{s.colLang}</th>
+                <th>{s.colBitrate}</th>
+                <th>{s.colSize}</th>
+                <th>{s.colNote}</th>
               </tr>
             </thead>
             <tbody>
@@ -136,27 +139,27 @@ export function StreamsTab({
     <div className="streams-tab">
       {/* Stream Tables */}
       {renderStreamTable(
-        "Video Streams",
-        "Select 1 video stream to pair with one or more audio streams",
+        s.videoTitle,
+        s.videoSubtitle,
         videoStreams,
         (id) => config.selected_video_id === id,
         handleToggleVideo
       )}
 
       {renderStreamTable(
-        "Audio Streams",
-        "Select 1 or more audio tracks (e.g., multiple languages)",
+        s.audioTitle,
+        s.audioSubtitle,
         audioStreams,
         (id) => config.selected_audio_ids.includes(id),
         handleToggleAudio,
         config.selected_audio_ids.length > 1
-          ? `Multi-audio (${config.selected_audio_ids.length} tracks)`
+          ? t(s.multiAudioBadge, { count: config.selected_audio_ids.length })
           : undefined
       )}
 
       {renderStreamTable(
-        "Combined Streams (Video + Audio)",
-        "Or select a single pre-muxed stream",
+        s.combinedTitle,
+        s.combinedSubtitle,
         combinedStreams,
         (id) => config.selected_combined_id === id,
         handleToggleCombined
@@ -166,7 +169,7 @@ export function StreamsTab({
       <section className="command-strip">
         <div className="command-strip-label">
           <Layers size={14} />
-          <span>yt-dlp args:</span>
+          <span>{s.argsLabel}</span>
         </div>
         <code className="command-strip-code">
           {commandPreview?.formatted ?? "yt-dlp ..."}
