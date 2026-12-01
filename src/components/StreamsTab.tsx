@@ -2,6 +2,11 @@ import { Layers } from "lucide-react";
 import { strings, t } from "../i18n";
 import type { CommandPreview, JobConfig, MediaInfo, StreamFormat } from "../types";
 import { formatBytes } from "../utils/format";
+import {
+  friendlyCodecLabel,
+  sortAudioFormats,
+  sortVideoFormats,
+} from "../utils/streamSelector";
 
 interface StreamsTabProps {
   media: MediaInfo;
@@ -18,9 +23,15 @@ export function StreamsTab({
 }: StreamsTabProps) {
   const s = strings.streamsTab;
 
-  const videoStreams = media.formats.filter((f) => f.kind === "video_only");
-  const audioStreams = media.formats.filter((f) => f.kind === "audio_only");
-  const combinedStreams = media.formats.filter((f) => f.kind === "combined");
+  const videoStreams = sortVideoFormats(
+    media.formats.filter((f) => f.kind === "video_only")
+  );
+  const audioStreams = sortAudioFormats(
+    media.formats.filter((f) => f.kind === "audio_only")
+  );
+  const combinedStreams = sortVideoFormats(
+    media.formats.filter((f) => f.kind === "combined")
+  );
 
   const handleToggleVideo = (formatId: string) => {
     onChange((prev) => ({
@@ -102,7 +113,12 @@ export function StreamsTab({
                 const size = f.filesize ?? f.filesize_approx;
                 const fpsText = f.fps ? ` @ ${Math.round(f.fps)}fps` : "";
                 const resText = f.resolution ? `${f.resolution}${fpsText}` : "—";
-                const codecs = [f.vcodec, f.acodec].filter(Boolean).join(" / ") || "—";
+                const rawCodecs = [f.vcodec, f.acodec].filter(Boolean).join(" / ");
+                const codecs =
+                  [f.vcodec, f.acodec]
+                    .filter(Boolean)
+                    .map((c) => friendlyCodecLabel(c))
+                    .join(" / ") || "—";
                 return (
                   <tr
                     key={f.format_id}
@@ -120,7 +136,9 @@ export function StreamsTab({
                     <td className="mono">{f.format_id}</td>
                     <td>{f.ext}</td>
                     <td>{resText}</td>
-                    <td className="mono">{codecs}</td>
+                    <td className="mono" title={rawCodecs || undefined}>
+                      {codecs}
+                    </td>
                     <td>{f.language ?? "—"}</td>
                     <td>{formatBitrate(f)}</td>
                     <td>{formatBytes(size)}</td>

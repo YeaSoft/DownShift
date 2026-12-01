@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 4,
   "presets": [
     {
       "id": "sys-best-quality",
@@ -31,7 +31,14 @@
         "concurrent_fragments": null,
         "extra_args": ""
       },
-      "stream_rules": null
+      "stream_rules": {
+        "mode": "best_video_and_audio",
+        "max_height": null,
+        "preferred_vcodecs": ["av01", "vp9", "hev", "avc"],
+        "preferred_acodecs": ["opus", "aac", "flac"],
+        "preferred_audio_langs": [],
+        "select_all_matching_audio": false
+      }
     },
     {
       "id": "sys-mp4-compatible",
@@ -63,7 +70,14 @@
         "concurrent_fragments": null,
         "extra_args": ""
       },
-      "stream_rules": null
+      "stream_rules": {
+        "mode": "best_video_and_audio",
+        "max_height": 1080,
+        "preferred_vcodecs": ["avc", "hev"],
+        "preferred_acodecs": ["aac", "mp3"],
+        "preferred_audio_langs": [],
+        "select_all_matching_audio": false
+      }
     },
     {
       "id": "sys-audio-mp3",
@@ -95,7 +109,14 @@
         "concurrent_fragments": null,
         "extra_args": ""
       },
-      "stream_rules": null
+      "stream_rules": {
+        "mode": "audio_only",
+        "max_height": null,
+        "preferred_vcodecs": [],
+        "preferred_acodecs": ["opus", "aac", "mp3"],
+        "preferred_audio_langs": [],
+        "select_all_matching_audio": false
+      }
     },
     {
       "id": "sys-multi-audio-mkv",
@@ -127,7 +148,14 @@
         "concurrent_fragments": null,
         "extra_args": ""
       },
-      "stream_rules": null
+      "stream_rules": {
+        "mode": "best_video_and_audio",
+        "max_height": null,
+        "preferred_vcodecs": ["hev", "avc", "vp9", "av01"],
+        "preferred_acodecs": ["opus", "aac", "eac3", "ac3"],
+        "preferred_audio_langs": ["de", "fr", "en"],
+        "select_all_matching_audio": true
+      }
     }
   ]
 }

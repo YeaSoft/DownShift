@@ -9,24 +9,25 @@
   Built with <strong>Tauri v2</strong> (Rust backend + TypeScript/React frontend).
 </p>
 
-> **Alpha Status (`v0.1.0`):** DownShift is currently in early alpha. Core single-video inspection, multi-audio/subtitle downloading, presets, and sequential queuing are functional across macOS, Windows, and Linux. Playlist support is planned for a future release.
+> **Current Version (`v0.3.0`):** Core single-video inspection, multi-audio/subtitle downloading, intelligent stream pre-selection presets, persistent sequential queuing, and macOS/Windows/Linux builds are functional. Playlist support is planned for a future release.
 
 ---
 
 ## Features
 
-* **HandBrake-Style Workflow:** **Open URL**, **Paste URL** (active when a valid URL is in the clipboard), or drag and drop any `http(s)://` link onto the main window.
+* **HandBrake-Style Workflow & Shortcuts:** **Open URL** (`Cmd/Ctrl+O`), **Paste URL** (`Cmd/Ctrl+V`), **Add to Queue** (`Cmd/Ctrl+K` / `Cmd/Ctrl+B`), **Start** (`Cmd/Ctrl+Enter`), **Settings** (`Cmd/Ctrl+,`), or drag and drop any `http(s)://` link onto the main window.
+* **Light, Dark & System Themes:** Adaptive UI theme with manual override in Settings.
 * **Machine-Readable Inspection:** Analyzes single-video URLs via `yt-dlp -j --no-playlist` and displays a Source Header (thumbnail, title, duration, uploader, subtitle & chapter counts).
-* **Multi-Audio & Stream Selection:** Select a single combined stream, or 1 video stream + 1 or more audio tracks (`--audio-multistreams`, merged via `ffmpeg`).
+* **Multi-Audio & Intelligent Stream Selection:** Select a single combined stream, or 1 video stream + 1 or more audio tracks (`--audio-multistreams`, merged via `ffmpeg`), with sorted stream tables, friendly codec labels (`H.264`, `HEVC`, `AV1`, `VP9`, `AAC`, `Opus`), and rule-based preset pre-selection.
 * **Full Configuration Tabs:**
-  * **Streams / Summary:** Destination folder, sanitized filename, and categorized stream tables.
-  * **Format / Post-Processing:** Merge output container (`mp4`, `mkv`, `webm`), remux/recode video, and audio-only extraction (`mp3`, `m4a`, `flac`, `opus`, `wav`).
+  * **Streams / Summary:** Destination folder, sanitized filename with **Reset to Default**, and categorized stream tables.
+  * **Format / Post-Processing:** Merge output container (`mp4`, `mkv`, `webm`), remux/recode video, audio-only extraction (`mp3`, `m4a`, `flac`, `opus`, `wav`), and file overwrite mode (`--no-overwrites` / `--force-overwrites`).
   * **Subtitles:** Select All Subtitles (`--all-subs`), auto-generated captions, per-language selection, `--convert-subs`, and embed vs. external files.
   * **Metadata & Extras:** Embed metadata, thumbnail, chapters, and SponsorBlock mark/remove categories.
   * **Network & Auth:** Browser/file cookies, proxy URL, rate limit, and concurrent fragments (`-N`).
   * **Advanced:** Custom extra CLI flags and a shell-safe **Live Command Preview** with Copy button.
-* **Persistent Sequential Queue:** HandBrake-style queue (starts **Not Running**, processes 1 job at a time, returns to **Not Running** when finished) with a dedicated **Queue Window**, pointer drag-and-drop reordering, **Edit** (restore job to Main Window), **Retry**, **Clear Finished / Clear All**, **Reveal in Finder / Explorer**, **Command Line** inspector, and live **Activity Log**.
-* **Versioned Presets:** Bundled `system_presets.json` (auto-upgraded by version) plus separate user presets (`presets.json`) with Save/Update/Delete and `.json` **Export / Import**.
+* **Persistent Sequential Queue:** HandBrake-style queue (starts **Not Running**, processes 1 job at a time, returns to **Not Running** when finished) with a dedicated **Queue Window** (size/position persisted across sessions), pointer drag-and-drop reordering, **Open / Play File**, **Edit** (restore job to Main Window), **Retry**, **Clear Finished / Clear All**, **Reveal in Finder / Explorer**, **Command Line** inspector, actionable error summaries, optional completion notifications, and live **Activity Log**.
+* **Versioned Presets with Stream Rules:** Bundled `system_presets.json` (auto-upgraded by version) plus separate user presets (`presets.json`) with `last_preset_id` persistence, Save/Update/Delete, `.json` **Export / Import**, and configurable **Stream Pre-Selection Rules** (selection mode, max resolution, ordered video & audio codec precedence, preferred audio languages, and multi-audio matching).
 * **Flexible Binary Management:** Use app-managed `yt-dlp` (with in-app GitHub Releases updater) and `ffmpeg`, or point to external binaries in Settings.
 
 ## Installation & First Run
@@ -65,6 +66,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 * [Technical Specification](docs/technical-specification.md)
 * [v1 Implementation Plan](docs/plans/v1-core.md)
+* [v0.3 Usability & Presets Plan](docs/plans/002-v0.3-usability-and-presets.md)
 * [Changelog](CHANGELOG.md)
 
 ## License

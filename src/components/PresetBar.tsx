@@ -10,9 +10,12 @@ import {
 } from "../api";
 import { strings, t } from "../i18n";
 import {
+  createDefaultStreamRules,
   jobConfigToPresetConfig,
   type JobConfig,
   type Preset,
+  type StreamRules,
+  type StreamSelectionMode,
 } from "../types";
 
 interface PresetBarProps {
@@ -34,6 +37,10 @@ export function PresetBar({
   const [presetName, setPresetName] = useState("");
   const [presetCategory, setPresetCategory] = useState("Custom");
   const [updateExisting, setUpdateExisting] = useState(false);
+  const [rules, setRules] = useState<StreamRules>(() => createDefaultStreamRules());
+  const [vcodecsText, setVcodecsText] = useState("");
+  const [acodecsText, setAcodecsText] = useState("");
+  const [audioLangsText, setAudioLangsText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const s = strings.presetBar;
 
@@ -47,6 +54,12 @@ export function PresetBar({
   };
 
   const openSaveDialog = () => {
+    const baseRules = activePreset?.stream_rules ?? createDefaultStreamRules();
+    setRules(baseRules);
+    setVcodecsText((baseRules.preferred_vcodecs ?? []).join(", "));
+    setAcodecsText((baseRules.preferred_acodecs ?? []).join(", "));
+    setAudioLangsText((baseRules.preferred_audio_langs ?? []).join(", "));
+
     if (activePreset && !activePreset.built_in) {
       setPresetName(activePreset.name);
       setPresetCategory(activePreset.category || "Custom");
@@ -62,11 +75,23 @@ export function PresetBar({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!presetName.trim()) return;
+    const parseList = (raw: string) =>
+      raw
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean);
+    const nextRules: StreamRules = {
+      ...rules,
+      preferred_vcodecs: parseList(vcodecsText),
+      preferred_acodecs: parseList(acodecsText),
+      preferred_audio_langs: parseList(audioLangsText),
+    };
     try {
       const saved = await saveUserPreset(
         presetName.trim(),
         presetCategory.trim() || "Custom",
         jobConfigToPresetConfig(jobConfig),
+        nextRules,
         updateExisting && activePreset && !activePreset.built_in
           ? activePreset.id
           : null
@@ -261,6 +286,119 @@ export function PresetBar({
                     placeholder={s.categoryPlaceholder}
                   />
                 </div>
+
+                <hr style={{ border: "none", borderTop: "1px solid var(--border)", width: "100%", margin: "4px 0" }} />
+                <strong style={{ fontSize: 13 }}>{s.streamRulesHeading}</strong>
+
+                <div className="two-col">
+                  <div className="field-group">
+                    <label className="field-label" htmlFor="rule-mode">
+                      {s.ruleMode}
+                    </label>
+                    <select
+                      id="rule-mode"
+                      className="text-input"
+                      value={rules.mode}
+                      onChange={(e) =>
+                        setRules((prev) => ({
+                          ...prev,
+                          mode: e.target.value as StreamSelectionMode,
+                        }))
+                      }
+                    >
+                      <option value="none">{s.ruleModeNone}</option>
+                      <option value="best_video_and_audio">{s.ruleModeVideoAudio}</option>
+                      <option value="audio_only">{s.ruleModeAudioOnly}</option>
+                      <option value="best_combined">{s.ruleModeCombined}</option>
+                    </select>
+                  </div>
+
+                  <div className="field-group">
+                    <label className="field-label" htmlFor="rule-max-height">
+                      {s.ruleMaxHeight}
+                    </label>
+                    <select
+                      id="rule-max-height"
+                      className="text-input"
+                      value={rules.max_height ?? ""}
+                      disabled={rules.mode === "none" || rules.mode === "audio_only"}
+                      onChange={(e) =>
+                        setRules((prev) => ({
+                          ...prev,
+                          max_height: e.target.value ? Number(e.target.value) : null,
+                        }))
+                      }
+                    >
+                      <option value="">{s.ruleUnlimited}</option>
+                      <option value="2160">2160p (4K)</option>
+                      <option value="1080">1080p</option>
+                      <option value="720">720p</option>
+                      <option value="480">480p</option>
+                    </select>
+                  </div>
+                </div>
+
+                {rules.mode !== "none" && (
+                  <>
+                    {rules.mode !== "audio_only" && (
+                      <div className="field-group">
+                        <label className="field-label" htmlFor="rule-vcodecs">
+                          {s.ruleVcodecs}
+                        </label>
+                        <input
+                          id="rule-vcodecs"
+                          type="text"
+                          className="text-input"
+                          value={vcodecsText}
+                          onChange={(e) => setVcodecsText(e.target.value)}
+                          placeholder={s.ruleVcodecsPlaceholder}
+                        />
+                      </div>
+                    )}
+
+                    <div className="field-group">
+                      <label className="field-label" htmlFor="rule-acodecs">
+                        {s.ruleAcodecs}
+                      </label>
+                      <input
+                        id="rule-acodecs"
+                        type="text"
+                        className="text-input"
+                        value={acodecsText}
+                        onChange={(e) => setAcodecsText(e.target.value)}
+                        placeholder={s.ruleAcodecsPlaceholder}
+                      />
+                    </div>
+
+                    <div className="field-group">
+                      <label className="field-label" htmlFor="rule-audio-langs">
+                        {s.ruleAudioLangs}
+                      </label>
+                      <input
+                        id="rule-audio-langs"
+                        type="text"
+                        className="text-input"
+                        value={audioLangsText}
+                        onChange={(e) => setAudioLangsText(e.target.value)}
+                        placeholder={s.ruleAudioLangsPlaceholder}
+                      />
+                    </div>
+
+                    <label className="checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={rules.select_all_matching_audio}
+                        onChange={(e) =>
+                          setRules((prev) => ({
+                            ...prev,
+                            select_all_matching_audio: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>{s.ruleSelectAllAudio}</span>
+                    </label>
+                  </>
+                )}
               </div>
               <div className="modal-footer">
                 <button

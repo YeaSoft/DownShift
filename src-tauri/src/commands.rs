@@ -4,7 +4,7 @@ use crate::binary_manager::{
     self, AutoDetectResult, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
 };
 use crate::command_builder::{self, JobConfig};
-use crate::preset_store::{self, Preset, PresetConfig};
+use crate::preset_store::{self, Preset, PresetConfig, StreamRules};
 use crate::queue_manager::{QueueJob, QueueManager, QueueSnapshot};
 use crate::settings::{self, AppSettings};
 use serde::Serialize;
@@ -314,9 +314,10 @@ pub fn save_user_preset(
     name: String,
     category: Option<String>,
     config: PresetConfig,
+    stream_rules: Option<StreamRules>,
     existing_id: Option<String>,
 ) -> Result<Preset, String> {
-    preset_store::save_user_preset(&paths, name, category, config, existing_id)
+    preset_store::save_user_preset(&paths, name, category, config, stream_rules, existing_id)
 }
 
 #[tauri::command]

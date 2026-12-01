@@ -13,6 +13,7 @@ import type {
   PresetConfig,
   QueueJob,
   QueueSnapshot,
+  StreamRules,
 } from "./types";
 
 export async function getSettings(): Promise<AppSettings> {
@@ -165,12 +166,14 @@ export async function saveUserPreset(
   name: string,
   category: string | null,
   config: PresetConfig,
+  streamRules: StreamRules | null,
   existingId: string | null
 ): Promise<Preset> {
   return invoke<Preset>("save_user_preset", {
     name,
     category,
     config,
+    streamRules,
     existingId,
   });
 }

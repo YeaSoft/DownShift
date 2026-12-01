@@ -9,13 +9,26 @@ use uuid::Uuid;
 
 const BUNDLED_SYSTEM_PRESETS: &str = include_str!("../resources/system_presets.json");
 
-/// Reserved for future automatic stream pre-selection rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum StreamSelectionMode {
+    #[default]
+    None,
+    BestVideoAndAudio,
+    AudioOnly,
+    BestCombined,
+}
+
+/// Automatic stream pre-selection rules stored inside a `Preset`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct StreamRules {
-    pub preferred_audio_langs: Vec<String>,
+    pub mode: StreamSelectionMode,
     pub max_height: Option<u64>,
-    pub preferred_vcodec: Option<String>,
+    pub preferred_vcodecs: Vec<String>,
+    pub preferred_acodecs: Vec<String>,
+    pub preferred_audio_langs: Vec<String>,
+    pub select_all_matching_audio: bool,
 }
 
 /// Reusable tab configuration stored inside a `Preset` (excludes per-video URL/filename/stream IDs).
@@ -190,6 +203,7 @@ pub fn save_user_preset(
     name: String,
     category: Option<String>,
     config: PresetConfig,
+    stream_rules: Option<StreamRules>,
     existing_id: Option<String>,
 ) -> Result<Preset, String> {
     let trimmed_name = name.trim();
@@ -215,6 +229,7 @@ pub fn save_user_preset(
             existing.name = trimmed_name.to_string();
             existing.category = cat;
             existing.config = config;
+            existing.stream_rules = stream_rules;
             existing.clone()
         } else {
             let created = Preset {
@@ -223,7 +238,7 @@ pub fn save_user_preset(
                 category: cat,
                 built_in: false,
                 config,
-                stream_rules: None,
+                stream_rules,
             };
             user_presets.push(created.clone());
             created
@@ -235,7 +250,7 @@ pub fn save_user_preset(
             category: cat,
             built_in: false,
             config,
-            stream_rules: None,
+            stream_rules,
         };
         user_presets.push(created.clone());
         created
@@ -370,6 +385,14 @@ mod tests {
             "My ARTE Preset".to_string(),
             Some("Custom".to_string()),
             cfg.clone(),
+            Some(StreamRules {
+                mode: StreamSelectionMode::BestVideoAndAudio,
+                max_height: Some(1080),
+                preferred_vcodecs: vec!["hev".to_string(), "avc".to_string()],
+                preferred_acodecs: vec!["aac".to_string(), "opus".to_string()],
+                preferred_audio_langs: vec!["de".to_string(), "fr".to_string()],
+                select_all_matching_audio: true,
+            }),
             None,
         )
         .unwrap();

@@ -5,6 +5,27 @@ All notable changes to `DownShift` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-01
+
+### Added
+* **Main Window Productivity & i18n-Ready UI:**
+  * Keyboard shortcuts: `Cmd/Ctrl+O` (Open URL), `Cmd/Ctrl+V` (Paste URL when not typing in an input), `Cmd/Ctrl+K` / `Cmd/Ctrl+B` (Add to Queue), `Cmd/Ctrl+Enter` (Start), and `Cmd/Ctrl+,` (Settings).
+  * Persist the last active Preset across restarts (`last_preset_id`) and added a **Reset to Default** (`↺`) button in `DestinationBar`.
+  * File overwrite mode (`--no-overwrites` / `--force-overwrites`) on the Format tab.
+  * Extracted all UI strings and added option tooltips into `src/i18n/en.ts`.
+* **Queue Window & Post-Download Experience:**
+  * **Open / Play File** action for completed jobs in `QueueWindow`.
+  * Persist and restore Queue Window size/position across sessions.
+  * Optional desktop notification (`notify_on_queue_complete`) when a queue batch finishes.
+  * Actionable error summaries for common `yt-dlp` failures (auth/cookies, geo-restriction, missing FFmpeg, network/SSL, unavailable media).
+* **Preset Stream Pre-Selection & Cleaner Streams Table:**
+  * Expanded `stream_rules` (`mode`, `max_height`, ordered `preferred_vcodecs` and `preferred_acodecs` precedence lists, `preferred_audio_langs`, `select_all_matching_audio`) with `system_presets.json` v4 defaults and Save/Edit Preset UI.
+  * Automatically pre-selects matching streams on URL analysis and preset switch, sorts video/audio streams by resolution/bitrate, and displays friendly codec labels (`H.264`, `HEVC`, `AV1`, `VP9`, `AAC`, `Opus`).
+
+### Fixed
+* **Linux AppImage Host Binary Detection (#1):**
+  * Stripped AppImage-injected `$APPDIR` entries from `LD_LIBRARY_PATH` and removed `PYTHONHOME` / `PYTHONPATH` / `LD_PRELOAD` when spawning child processes so host Python `yt-dlp` (`/usr/bin/yt-dlp`) runs cleanly on Arch/Omarchy Linux.
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

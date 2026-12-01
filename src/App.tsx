@@ -54,6 +54,7 @@ import {
   type QueueSnapshot,
 } from "./types";
 import { extractDroppedUrl, isValidHttpUrl } from "./utils/format";
+import { selectStreamsByRules } from "./utils/streamSelector";
 import { applyTheme } from "./utils/theme";
 
 type TabId =
@@ -288,15 +289,18 @@ export function App() {
       try {
         const info = await analyzeUrl(url);
         setMedia(info);
+        const activePreset = presets.find((p) => p.id === activePresetId);
+        const preselected = selectStreamsByRules(
+          info.formats,
+          activePreset?.stream_rules
+        );
         // Reset source-specific state while preserving general/preset settings
         setJobConfig((prev) => ({
           ...prev,
           url: info.webpage_url || url,
           output_dir: prev.output_dir || settings?.default_output_dir || "",
           filename: info.suggested_filename,
-          selected_combined_id: null,
-          selected_video_id: null,
-          selected_audio_ids: [],
+          ...preselected,
           sub_langs: [],
         }));
         setActiveTab("streams");
@@ -308,7 +312,7 @@ export function App() {
         setAnalyzing(false);
       }
     },
-    [settings]
+    [settings, presets, activePresetId]
   );
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
@@ -522,7 +526,16 @@ export function App() {
           jobConfig={jobConfig}
           onSelectPreset={(preset) => {
             setActivePresetId(preset.id);
-            setJobConfig((prev) => applyPresetToJobConfig(preset, prev));
+            setJobConfig((prev) => {
+              const next = applyPresetToJobConfig(preset, prev);
+              if (media && preset.stream_rules && preset.stream_rules.mode !== "none") {
+                return {
+                  ...next,
+                  ...selectStreamsByRules(media.formats, preset.stream_rules),
+                };
+              }
+              return next;
+            });
             void setLastPresetId(preset.id);
           }}
           onPresetsChanged={refreshPresets}

@@ -219,10 +219,30 @@ export interface JobLogEvent {
   line: string;
 }
 
+export type StreamSelectionMode =
+  | "none"
+  | "best_video_and_audio"
+  | "audio_only"
+  | "best_combined";
+
 export interface StreamRules {
-  preferred_audio_langs: string[];
+  mode: StreamSelectionMode;
   max_height: number | null;
-  preferred_vcodec: string | null;
+  preferred_vcodecs: string[];
+  preferred_acodecs: string[];
+  preferred_audio_langs: string[];
+  select_all_matching_audio: boolean;
+}
+
+export function createDefaultStreamRules(): StreamRules {
+  return {
+    mode: "none",
+    max_height: null,
+    preferred_vcodecs: [],
+    preferred_acodecs: [],
+    preferred_audio_langs: [],
+    select_all_matching_audio: false,
+  };
 }
 
 export interface PresetConfig {

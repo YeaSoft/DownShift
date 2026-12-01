@@ -174,6 +174,7 @@ A pure, deterministic Rust module (`command_builder.rs`) translates a `JobConfig
     * `mode`: `none` (manual) | `best_video_and_audio` | `audio_only` | `best_combined`
     * `max_height`: optional height cap (e.g., `2160`, `1080`, `720`, `480`)
     * `preferred_vcodecs`: ordered video codec precedence list (e.g., `["hev", "avc"]` or `["av01", "vp9", "avc"]`), falling back to best available if none match
+    * `preferred_acodecs`: ordered audio codec precedence list (e.g., `["opus", "aac", "flac"]`), falling back to highest bitrate available if none match
     * `preferred_audio_langs`: ordered language codes (e.g., `["de", "fr", "en"]`)
     * `select_all_matching_audio`: boolean (select all matching languages for multi-audio, or best single match)
 
