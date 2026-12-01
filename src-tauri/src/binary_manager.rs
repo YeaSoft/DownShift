@@ -153,19 +153,94 @@ pub fn parse_version_output(stdout: &str, is_ffmpeg: bool) -> Option<String> {
     }
 }
 
-/// Runs `<binary> --version` (or `-version` for ffmpeg) asynchronously and returns `BinaryStatus`.
-pub async fn check_binary_status(binary_path: &Path, is_ffmpeg: bool) -> BinaryStatus {
-    let path_str = binary_path.to_string_lossy().into_owned();
-    let flag = if is_ffmpeg { "-version" } else { "--version" };
+/// Strips AppImage-mounted `$APPDIR` entries from `LD_LIBRARY_PATH`.
+/// Returns `None` if no non-AppImage paths remain.
+pub fn strip_appdir_from_ld_library_path(ld_library_path: &str, appdir: &str) -> Option<String> {
+    let normalized_appdir = appdir.trim_end_matches('/');
+    let remaining: Vec<&str> = ld_library_path
+        .split(':')
+        .map(str::trim)
+        .filter(|entry| {
+            !entry.is_empty()
+                && (normalized_appdir.is_empty() || !entry.starts_with(normalized_appdir))
+        })
+        .collect();
+    if remaining.is_empty() {
+        None
+    } else {
+        Some(remaining.join(":"))
+    }
+}
 
-    let mut cmd = Command::new(binary_path);
-    cmd.arg(flag).stdin(std::process::Stdio::null());
+/// Applies cross-platform child process hygiene:
+/// - UTF-8 Python stdio + null stdin + `CREATE_NO_WINDOW` on Windows
+/// - Strips AppImage-injected `LD_LIBRARY_PATH` / `PYTHONHOME` / `PYTHONPATH` / `LD_PRELOAD`
+///   so host binaries like `/usr/bin/yt-dlp` (Python) run cleanly on Linux.
+pub fn configure_child_command(cmd: &mut Command) {
+    cmd.env("PYTHONUTF8", "1")
+        .env("PYTHONIOENCODING", "utf-8")
+        .stdin(std::process::Stdio::null());
 
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x08000000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
+
+    if std::env::var_os("APPIMAGE").is_some() || std::env::var_os("APPDIR").is_some() {
+        cmd.env_remove("PYTHONHOME")
+            .env_remove("PYTHONPATH")
+            .env_remove("LD_PRELOAD");
+        if let (Ok(ld_path), Ok(appdir)) = (
+            std::env::var("LD_LIBRARY_PATH"),
+            std::env::var("APPDIR"),
+        ) {
+            match strip_appdir_from_ld_library_path(&ld_path, &appdir) {
+                Some(cleaned) => {
+                    cmd.env("LD_LIBRARY_PATH", cleaned);
+                }
+                None => {
+                    cmd.env_remove("LD_LIBRARY_PATH");
+                }
+            }
+        } else {
+            cmd.env_remove("LD_LIBRARY_PATH");
+        }
+    }
+}
+
+/// Same AppImage env cleanup for `std::process::Command` (e.g., `xdg-open`).
+pub fn configure_std_child_command(cmd: &mut std::process::Command) {
+    if std::env::var_os("APPIMAGE").is_some() || std::env::var_os("APPDIR").is_some() {
+        cmd.env_remove("PYTHONHOME")
+            .env_remove("PYTHONPATH")
+            .env_remove("LD_PRELOAD");
+        if let (Ok(ld_path), Ok(appdir)) = (
+            std::env::var("LD_LIBRARY_PATH"),
+            std::env::var("APPDIR"),
+        ) {
+            match strip_appdir_from_ld_library_path(&ld_path, &appdir) {
+                Some(cleaned) => {
+                    cmd.env("LD_LIBRARY_PATH", cleaned);
+                }
+                None => {
+                    cmd.env_remove("LD_LIBRARY_PATH");
+                }
+            }
+        } else {
+            cmd.env_remove("LD_LIBRARY_PATH");
+        }
+    }
+}
+
+/// Runs `<binary> --version` (or `-version` for ffmpeg) asynchronously and returns `BinaryStatus`.
+pub async fn check_binary_status(binary_path: &Path, is_ffmpeg: bool) -> BinaryStatus {
+    let path_str = binary_path.to_string_lossy().into_owned();
+    let flag = if is_ffmpeg { "-version" } else { "--version" };
+
+    let mut cmd = Command::new(binary_path);
+    cmd.arg(flag);
+    configure_child_command(&mut cmd);
 
     let output = cmd.output().await;
     match output {
@@ -692,5 +767,20 @@ mod tests {
         assert_eq!(found, vec![f1, f2]);
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn strips_appimage_appdir_from_ld_library_path() {
+        let cleaned = strip_appdir_from_ld_library_path(
+            "/tmp/.mount_DownSh123/usr/lib:/tmp/.mount_DownSh123/lib:/usr/local/lib",
+            "/tmp/.mount_DownSh123",
+        );
+        assert_eq!(cleaned.as_deref(), Some("/usr/local/lib"));
+
+        let empty = strip_appdir_from_ld_library_path(
+            "/tmp/.mount_DownSh123/usr/lib:/tmp/.mount_DownSh123/lib",
+            "/tmp/.mount_DownSh123/",
+        );
+        assert_eq!(empty, None);
     }
 }

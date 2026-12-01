@@ -1,5 +1,5 @@
 use crate::app_paths::AppPaths;
-use crate::binary_manager::{managed_yt_dlp_path, resolve_binary_path};
+use crate::binary_manager::{configure_child_command, managed_yt_dlp_path, resolve_binary_path};
 use crate::settings;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -348,16 +348,8 @@ pub async fn analyze_url(paths: &AppPaths, url: &str) -> Result<MediaInfo, Strin
     );
 
     let mut cmd = Command::new(&yt_dlp_path);
-    cmd.args(["-j", "--no-playlist", "--no-warnings", trimmed])
-        .env("PYTHONUTF8", "1")
-        .env("PYTHONIOENCODING", "utf-8")
-        .stdin(std::process::Stdio::null());
-
-    #[cfg(windows)]
-    {
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    cmd.args(["-j", "--no-playlist", "--no-warnings", trimmed]);
+    configure_child_command(&mut cmd);
 
     let output = cmd
         .output()

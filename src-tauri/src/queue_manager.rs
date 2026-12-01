@@ -1,7 +1,7 @@
 use crate::analyzer::sanitize_filename;
 use crate::app_paths::AppPaths;
 use crate::binary_manager::{
-    managed_ffmpeg_path, managed_yt_dlp_path, resolve_binary_path,
+    configure_child_command, managed_ffmpeg_path, managed_yt_dlp_path, resolve_binary_path,
 };
 use crate::command_builder::{
     build_yt_dlp_args_checked, format_shell_command, JobConfig,
@@ -534,21 +534,13 @@ impl QueueManager {
         let mut command = Command::new(&yt_dlp_path);
         command
             .args(&cmd_args)
-            .env("PYTHONUTF8", "1")
-            .env("PYTHONIOENCODING", "utf-8")
-            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());
+        configure_child_command(&mut command);
 
         #[cfg(unix)]
         {
             command.process_group(0);
-        }
-
-        #[cfg(windows)]
-        {
-            const CREATE_NO_WINDOW: u32 = 0x08000000;
-            command.creation_flags(CREATE_NO_WINDOW);
         }
 
         let mut child = match command.spawn() {

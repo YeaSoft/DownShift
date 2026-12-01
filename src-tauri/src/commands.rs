@@ -222,9 +222,10 @@ pub fn reveal_in_file_manager(path: String) -> Result<(), String> {
 
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        std::process::Command::new("xdg-open")
-            .arg(&fallback_dir)
-            .spawn()
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(&fallback_dir);
+        binary_manager::configure_std_child_command(&mut cmd);
+        cmd.spawn()
             .map_err(|e| format!("Failed to open file manager: {e}"))?;
     }
 
