@@ -23,6 +23,12 @@ pub struct CombinedBinaryStatuses {
     pub ffmpeg: BinaryStatus,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct BinaryCheckProgressEvent {
+    pub step: String,
+    pub message: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LatestReleaseInfo {
     pub tag_name: String,
@@ -400,32 +406,77 @@ async fn discover_working_binary(binary_filename: &str, is_ffmpeg: bool) -> Opti
     None
 }
 
+fn emit_check_progress(app: Option<&tauri::AppHandle>, step: &str, message: &str) {
+    if let Some(app_handle) = app {
+        use tauri::Emitter;
+        let _ = app_handle.emit(
+            "binaries:check-progress",
+            BinaryCheckProgressEvent {
+                step: step.to_string(),
+                message: message.to_string(),
+            },
+        );
+    }
+}
+
 /// Auto-discovers `yt-dlp` and `ffmpeg` in `PATH` and well-known OS locations when missing
 /// (or when `force` is true), saving any discovered external paths to `settings.json`.
 pub async fn auto_detect_binaries(
     paths: &AppPaths,
     force: bool,
 ) -> Result<AutoDetectResult, String> {
+    auto_detect_binaries_with_progress(None, paths, force).await
+}
+
+pub async fn auto_detect_binaries_with_progress(
+    app: Option<&tauri::AppHandle>,
+    paths: &AppPaths,
+    force: bool,
+) -> Result<AutoDetectResult, String> {
     let mut current = settings::load_settings(&paths.settings_file)?;
+    emit_check_progress(app, "checking", "Checking configured yt-dlp and ffmpeg...");
     let initial_statuses = get_combined_statuses(paths, &current).await;
     let mut changed = false;
 
-    if force || !initial_statuses.yt_dlp.available {
-        let bin_name = if std::env::consts::OS == "windows" {
+    let need_yt_dlp = force || !initial_statuses.yt_dlp.available;
+    let need_ffmpeg = force || !initial_statuses.ffmpeg.available;
+
+    if need_yt_dlp || need_ffmpeg {
+        emit_check_progress(
+            app,
+            "discovering",
+            "Searching PATH and standard locations for binaries...",
+        );
+        let yt_dlp_bin = if std::env::consts::OS == "windows" {
             "yt-dlp.exe"
         } else {
             "yt-dlp"
         };
-        if let Some(found) = discover_working_binary(bin_name, false).await {
+        let ffmpeg_bin = managed_ffmpeg_filename(std::env::consts::OS);
+
+        let (found_yt, found_ff) = tokio::join!(
+            async {
+                if need_yt_dlp {
+                    discover_working_binary(yt_dlp_bin, false).await
+                } else {
+                    None
+                }
+            },
+            async {
+                if need_ffmpeg {
+                    discover_working_binary(ffmpeg_bin, true).await
+                } else {
+                    None
+                }
+            }
+        );
+
+        if let Some(found) = found_yt {
             current.yt_dlp_mode = BinaryMode::External;
             current.yt_dlp_external_path = found.to_string_lossy().into_owned();
             changed = true;
         }
-    }
-
-    if force || !initial_statuses.ffmpeg.available {
-        let bin_name = managed_ffmpeg_filename(std::env::consts::OS);
-        if let Some(found) = discover_working_binary(bin_name, true).await {
+        if let Some(found) = found_ff {
             current.ffmpeg_mode = BinaryMode::External;
             current.ffmpeg_external_path = found.to_string_lossy().into_owned();
             changed = true;
@@ -434,6 +485,7 @@ pub async fn auto_detect_binaries(
 
     if changed {
         settings::save_settings(&paths.settings_file, &current)?;
+        emit_check_progress(app, "verifying", "Verifying discovered binaries...");
     }
 
     let final_statuses = if changed {

@@ -27,7 +27,15 @@ export const en = {
     ytDlpLabel: "yt-dlp",
     ffmpegLabel: "FFmpeg",
     readyWithVersion: "Ready ({version})",
+    checkingStatus: "Checking...",
     notConfiguredHint: "Not configured — open Settings to download or select external path",
+    busy: {
+      checkingTitle: "Checking Required Tools",
+      checkingDefault: "Checking yt-dlp and FFmpeg...",
+      analyzingTitle: "Inspecting Media URL",
+      analyzingDetail: "Running yt-dlp metadata inspection...",
+      cancel: "Cancel",
+    },
     tabs: {
       streams: "Streams / Summary",
       format: "Format / Post-Processing",

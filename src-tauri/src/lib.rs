@@ -65,6 +65,7 @@ pub fn run() {
 
             app.manage(paths);
             app.manage(queue_manager);
+            app.manage(analyzer::AnalyzeState::default());
 
             #[cfg(target_os = "macos")]
             {
@@ -120,6 +121,7 @@ pub fn run() {
             commands::update_managed_yt_dlp,
             commands::install_managed_ffmpeg,
             commands::analyze_url,
+            commands::cancel_analyze,
             commands::preview_command,
             commands::read_clipboard_text,
             commands::get_queue_snapshot,

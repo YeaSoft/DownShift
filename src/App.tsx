@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   AlertCircle,
@@ -7,6 +7,7 @@ import {
   FolderPlus,
   Link2,
   ListOrdered,
+  Loader2,
   Play,
   Plus,
   Settings,
@@ -15,6 +16,7 @@ import {
 import {
   analyzeUrl,
   autoDetectBinaries,
+  cancelAnalyze,
   checkYtDlpLatest,
   enqueueJob,
   getBinaryStatuses,
@@ -29,6 +31,7 @@ import {
 } from "./api";
 import { strings, t } from "./i18n";
 import { AdvancedTab } from "./components/AdvancedTab";
+import { BusyOverlay } from "./components/BusyOverlay";
 import { DestinationBar } from "./components/DestinationBar";
 import { FormatTab } from "./components/FormatTab";
 import { MetadataTab } from "./components/MetadataTab";
@@ -77,6 +80,10 @@ const TABS: { id: TabId; label: string }[] = [
 export function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [statuses, setStatuses] = useState<CombinedBinaryStatuses | null>(null);
+  const [checkingBinaries, setCheckingBinaries] = useState(true);
+  const [checkProgressMessage, setCheckProgressMessage] = useState<string>(
+    strings.app.busy.checkingDefault
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [openSourceOpen, setOpenSourceOpen] = useState(false);
@@ -85,6 +92,7 @@ export function App() {
   const [media, setMedia] = useState<MediaInfo | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const analyzeCancelledRef = useRef(false);
   const [dragOver, setDragOver] = useState(false);
   const [clipboardUrl, setClipboardUrl] = useState<string | null>(null);
 
@@ -215,6 +223,15 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
+    const unlistenProgress = listen<{ step: string; message: string }>(
+      "binaries:check-progress",
+      (ev) => {
+        if (!cancelled) {
+          setCheckProgressMessage(ev.payload.message);
+        }
+      }
+    );
+
     (async () => {
       try {
         const { settings: loaded, statuses: binStatuses } = await autoDetectBinaries(false);
@@ -250,11 +267,16 @@ export function App() {
         }
       } catch (err) {
         console.error("Failed to initialize settings:", err);
+      } finally {
+        if (!cancelled) {
+          setCheckingBinaries(false);
+        }
       }
     })();
 
     return () => {
       cancelled = true;
+      void unlistenProgress.then((u) => u());
     };
   }, []);
 
@@ -284,10 +306,13 @@ export function App() {
 
   const handleAnalyze = useCallback(
     async (url: string) => {
+      analyzeCancelledRef.current = false;
       setAnalyzing(true);
       setAnalyzeError(null);
+      setOpenSourceOpen(false);
       try {
         const info = await analyzeUrl(url);
+        if (analyzeCancelledRef.current) return;
         setMedia(info);
         const activePreset = presets.find((p) => p.id === activePresetId);
         const preselected = selectStreamsByRules(
@@ -304,10 +329,11 @@ export function App() {
           sub_langs: [],
         }));
         setActiveTab("streams");
-        setOpenSourceOpen(false);
       } catch (err) {
-        setAnalyzeError(err instanceof Error ? err.message : String(err));
-        setOpenSourceOpen(true);
+        if (!analyzeCancelledRef.current) {
+          setAnalyzeError(err instanceof Error ? err.message : String(err));
+          setOpenSourceOpen(true);
+        }
       } finally {
         setAnalyzing(false);
       }
@@ -315,8 +341,16 @@ export function App() {
     [settings, presets, activePresetId]
   );
 
+  const handleCancelAnalyze = useCallback(() => {
+    analyzeCancelledRef.current = true;
+    void cancelAnalyze();
+  }, []);
+
+  const isBusy = checkingBinaries || analyzing;
+
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
+    if (isBusy) return;
     if (!dragOver) setDragOver(true);
   };
 
@@ -328,6 +362,7 @@ export function App() {
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragOver(false);
+    if (isBusy) return;
     const uriList = e.dataTransfer.getData("text/uri-list");
     const plainText = e.dataTransfer.getData("text/plain");
     const droppedUrl = extractDroppedUrl(uriList, plainText);
@@ -388,20 +423,20 @@ export function App() {
           target.isContentEditable);
 
       const key = e.key.toLowerCase();
-      if (key === "o" && !anyModalOpen && !analyzing) {
+      if (key === "o" && !anyModalOpen && !isBusy) {
         e.preventDefault();
         setAnalyzeError(null);
         setOpenSourceOpen(true);
-      } else if (key === "," && !anyModalOpen) {
+      } else if (key === "," && !anyModalOpen && !isBusy) {
         e.preventDefault();
         setSettingsOpen(true);
-      } else if (key === "v" && !anyModalOpen && !isEditingField && !analyzing && clipboardUrl) {
+      } else if (key === "v" && !anyModalOpen && !isEditingField && !isBusy && clipboardUrl) {
         e.preventDefault();
         void handleAnalyze(clipboardUrl);
-      } else if ((key === "k" || key === "b") && !anyModalOpen && media) {
+      } else if ((key === "k" || key === "b") && !anyModalOpen && !isBusy && media) {
         e.preventDefault();
         void handleAddToQueue(false);
-      } else if (e.key === "Enter" && !anyModalOpen && !runningJob && (media || activeQueueCount > 0)) {
+      } else if (e.key === "Enter" && !anyModalOpen && !isBusy && !runningJob && (media || activeQueueCount > 0)) {
         e.preventDefault();
         void handleStartButton();
       }
@@ -413,7 +448,7 @@ export function App() {
     settingsOpen,
     setupOpen,
     openSourceOpen,
-    analyzing,
+    isBusy,
     clipboardUrl,
     media,
     runningJob,
@@ -437,7 +472,7 @@ export function App() {
               setAnalyzeError(null);
               setOpenSourceOpen(true);
             }}
-            disabled={analyzing}
+            disabled={isBusy}
             title={s.toolbar.openUrlTooltip}
           >
             <FolderPlus size={17} />
@@ -447,7 +482,7 @@ export function App() {
           <button
             className="toolbar-btn"
             onClick={() => clipboardUrl && void handleAnalyze(clipboardUrl)}
-            disabled={analyzing || !clipboardUrl}
+            disabled={isBusy || !clipboardUrl}
             title={
               clipboardUrl
                 ? t(s.toolbar.pasteUrlReadyTooltip, { url: clipboardUrl })
@@ -460,7 +495,7 @@ export function App() {
 
           <button
             className="toolbar-btn"
-            disabled={Boolean(runningJob) || (!media && activeQueueCount === 0)}
+            disabled={isBusy || Boolean(runningJob) || (!media && activeQueueCount === 0)}
             onClick={() => void handleStartButton()}
             title={s.toolbar.startTooltip}
           >
@@ -480,7 +515,7 @@ export function App() {
 
           <button
             className="toolbar-btn"
-            disabled={!media}
+            disabled={isBusy || !media}
             onClick={() => void handleAddToQueue(false)}
             title={s.toolbar.addToQueueTooltip}
           >
@@ -492,6 +527,7 @@ export function App() {
         <div className="toolbar-group">
           <button
             className="toolbar-btn"
+            disabled={isBusy}
             onClick={() => void openQueueWindow()}
             title={s.toolbar.queueTooltip}
           >
@@ -501,6 +537,7 @@ export function App() {
 
           <button
             className="toolbar-btn"
+            disabled={isBusy}
             onClick={() => setSettingsOpen(true)}
             title={s.toolbar.settingsTooltip}
           >
@@ -564,7 +601,9 @@ export function App() {
             <div className="status-grid">
               <div className="status-item">
                 <div className="status-item-title">
-                  {statuses?.yt_dlp.available ? (
+                  {checkingBinaries || !statuses ? (
+                    <Loader2 size={18} className="text-muted spin" />
+                  ) : statuses.yt_dlp.available ? (
                     <CheckCircle2 size={18} className="text-ok" />
                   ) : (
                     <AlertCircle size={18} className="text-err" />
@@ -572,7 +611,9 @@ export function App() {
                   <strong>{s.ytDlpLabel}</strong>
                 </div>
                 <span className="status-detail">
-                  {statuses?.yt_dlp.available
+                  {checkingBinaries || !statuses
+                    ? s.checkingStatus
+                    : statuses.yt_dlp.available
                     ? t(s.readyWithVersion, { version: statuses.yt_dlp.version ?? "" })
                     : s.notConfiguredHint}
                 </span>
@@ -580,7 +621,9 @@ export function App() {
 
               <div className="status-item">
                 <div className="status-item-title">
-                  {statuses?.ffmpeg.available ? (
+                  {checkingBinaries || !statuses ? (
+                    <Loader2 size={18} className="text-muted spin" />
+                  ) : statuses.ffmpeg.available ? (
                     <CheckCircle2 size={18} className="text-ok" />
                   ) : (
                     <AlertCircle size={18} className="text-err" />
@@ -588,7 +631,9 @@ export function App() {
                   <strong>{s.ffmpegLabel}</strong>
                 </div>
                 <span className="status-detail">
-                  {statuses?.ffmpeg.available
+                  {checkingBinaries || !statuses
+                    ? s.checkingStatus
+                    : statuses.ffmpeg.available
                     ? t(s.readyWithVersion, { version: statuses.ffmpeg.version ?? "" })
                     : s.notConfiguredHint}
                 </span>
@@ -598,6 +643,7 @@ export function App() {
             <div className="welcome-actions">
               <button
                 className="btn btn-primary"
+                disabled={isBusy}
                 onClick={() => {
                   setAnalyzeError(null);
                   setOpenSourceOpen(true);
@@ -610,7 +656,7 @@ export function App() {
                 <button
                   className="btn btn-secondary"
                   onClick={() => void handleAnalyze(clipboardUrl)}
-                  disabled={analyzing}
+                  disabled={isBusy}
                 >
                   <ClipboardPaste size={16} />
                   {s.toolbar.pasteUrl}
@@ -618,6 +664,7 @@ export function App() {
               )}
               <button
                 className="btn btn-secondary"
+                disabled={isBusy}
                 onClick={() => setSettingsOpen(true)}
               >
                 <Settings size={16} />
@@ -748,6 +795,14 @@ export function App() {
           }}
         />
       )}
+
+      <BusyOverlay
+        isOpen={isBusy}
+        title={checkingBinaries ? s.busy.checkingTitle : s.busy.analyzingTitle}
+        message={checkingBinaries ? checkProgressMessage : s.busy.analyzingDetail}
+        cancelLabel={analyzing ? s.busy.cancel : undefined}
+        onCancel={analyzing ? handleCancelAnalyze : undefined}
+      />
     </div>
   );
 }

@@ -4,7 +4,42 @@ use crate::settings;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::process::Stdio;
+use std::sync::Mutex;
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
+use tokio::sync::watch;
+
+#[derive(Default)]
+pub struct AnalyzeState {
+    cancel_tx: Mutex<Option<watch::Sender<bool>>>,
+}
+
+impl AnalyzeState {
+    fn begin(&self) -> watch::Receiver<bool> {
+        let (tx, rx) = watch::channel(false);
+        if let Ok(mut guard) = self.cancel_tx.lock() {
+            if let Some(prev) = guard.replace(tx) {
+                let _ = prev.send(true);
+            }
+        }
+        rx
+    }
+
+    fn clear(&self) {
+        if let Ok(mut guard) = self.cancel_tx.lock() {
+            *guard = None;
+        }
+    }
+
+    pub fn cancel(&self) {
+        if let Ok(guard) = self.cancel_tx.lock() {
+            if let Some(tx) = guard.as_ref() {
+                let _ = tx.send(true);
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -334,6 +369,15 @@ pub fn parse_yt_dlp_json(raw_json: &str, fallback_url: &str) -> Result<MediaInfo
 
 /// Validates that `url` is an http(s) URL and runs `yt-dlp -j --no-playlist`.
 pub async fn analyze_url(paths: &AppPaths, url: &str) -> Result<MediaInfo, String> {
+    analyze_url_cancelable(paths, url, None).await
+}
+
+/// Validates that `url` is an http(s) URL and runs `yt-dlp -j --no-playlist` with cancellation support.
+pub async fn analyze_url_cancelable(
+    paths: &AppPaths,
+    url: &str,
+    state: Option<&AnalyzeState>,
+) -> Result<MediaInfo, String> {
     let trimmed = url.trim();
     if !(trimmed.starts_with("http://") || trimmed.starts_with("https://")) {
         return Err("Please enter a valid http:// or https:// URL.".to_string());
@@ -349,23 +393,77 @@ pub async fn analyze_url(paths: &AppPaths, url: &str) -> Result<MediaInfo, Strin
 
     let mut cmd = Command::new(&yt_dlp_path);
     cmd.args(["-j", "--no-playlist", "--no-warnings", trimmed]);
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     configure_child_command(&mut cmd);
 
-    let output = cmd
-        .output()
-        .await
+    let mut child = cmd
+        .spawn()
         .map_err(|e| format!("Failed to run yt-dlp ({}): {e}", yt_dlp_path.display()))?;
 
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    let mut stdout_pipe = child.stdout.take();
+    let mut stderr_pipe = child.stderr.take();
+
+    let stdout_task = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        if let Some(ref mut pipe) = stdout_pipe {
+            let _ = pipe.read_to_end(&mut buf).await;
+        }
+        buf
+    });
+    let stderr_task = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        if let Some(ref mut pipe) = stderr_pipe {
+            let _ = pipe.read_to_end(&mut buf).await;
+        }
+        buf
+    });
+
+    let mut cancel_rx = state.map(AnalyzeState::begin);
+
+    let status = if let Some(ref mut rx) = cancel_rx {
+        tokio::select! {
+            res = child.wait() => {
+                res.map_err(|e| format!("Failed waiting for yt-dlp: {e}"))?
+            }
+            _ = async {
+                while !*rx.borrow() {
+                    if rx.changed().await.is_err() {
+                        std::future::pending::<()>().await;
+                    }
+                }
+            } => {
+                let _ = child.kill().await;
+                let _ = child.wait().await;
+                if let Some(s) = state {
+                    s.clear();
+                }
+                return Err("Analysis cancelled.".to_string());
+            }
+        }
+    } else {
+        child
+            .wait()
+            .await
+            .map_err(|e| format!("Failed waiting for yt-dlp: {e}"))?
+    };
+
+    if let Some(s) = state {
+        s.clear();
+    }
+
+    let stdout_bytes = stdout_task.await.unwrap_or_default();
+    let stderr_bytes = stderr_task.await.unwrap_or_default();
+
+    if !status.success() {
+        let stderr = String::from_utf8_lossy(&stderr_bytes).trim().to_string();
         return Err(if stderr.is_empty() {
-            format!("yt-dlp exited with status {}", output.status)
+            format!("yt-dlp exited with status {status}")
         } else {
             stderr
         });
     }
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = String::from_utf8_lossy(&stdout_bytes);
     let first_json_line = stdout
         .lines()
         .find(|line| !line.trim().is_empty())

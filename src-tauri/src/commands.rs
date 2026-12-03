@@ -1,4 +1,4 @@
-use crate::analyzer::{self, MediaInfo};
+use crate::analyzer::{self, AnalyzeState, MediaInfo};
 use crate::app_paths::AppPaths;
 use crate::binary_manager::{
     self, AutoDetectResult, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
@@ -51,10 +51,11 @@ pub async fn get_binary_statuses(
 
 #[tauri::command]
 pub async fn auto_detect_binaries(
+    app: AppHandle,
     paths: State<'_, AppPaths>,
     force: bool,
 ) -> Result<AutoDetectResult, String> {
-    binary_manager::auto_detect_binaries(&paths, force).await
+    binary_manager::auto_detect_binaries_with_progress(Some(&app), &paths, force).await
 }
 
 #[tauri::command]
@@ -82,8 +83,17 @@ pub async fn install_managed_ffmpeg(paths: State<'_, AppPaths>) -> Result<Binary
 }
 
 #[tauri::command]
-pub async fn analyze_url(paths: State<'_, AppPaths>, url: String) -> Result<MediaInfo, String> {
-    analyzer::analyze_url(&paths, &url).await
+pub async fn analyze_url(
+    paths: State<'_, AppPaths>,
+    analyze_state: State<'_, AnalyzeState>,
+    url: String,
+) -> Result<MediaInfo, String> {
+    analyzer::analyze_url_cancelable(&paths, &url, Some(&analyze_state)).await
+}
+
+#[tauri::command]
+pub fn cancel_analyze(analyze_state: State<'_, AnalyzeState>) {
+    analyze_state.cancel();
 }
 
 #[tauri::command]

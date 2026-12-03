@@ -77,6 +77,10 @@ export async function analyzeUrl(url: string): Promise<MediaInfo> {
   return invoke<MediaInfo>("analyze_url", { url });
 }
 
+export async function cancelAnalyze(): Promise<void> {
+  return invoke("cancel_analyze");
+}
+
 export async function previewCommand(config: JobConfig): Promise<CommandPreview> {
   return invoke<CommandPreview>("preview_command", { config });
 }
