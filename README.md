@@ -9,7 +9,7 @@
   Built with <strong>Tauri v2</strong> (Rust backend + TypeScript/React frontend).
 </p>
 
-> **Current Version (`v0.3.0`):** Core single-video inspection, multi-audio/subtitle downloading, intelligent stream pre-selection presets, persistent sequential queuing, and macOS/Windows/Linux builds are functional. Playlist support is planned for a future release.
+> **Current Version (`v0.4.0`):** Core single-video inspection, multi-audio/subtitle downloading, intelligent stream pre-selection presets, persistent sequential queuing, startup/analysis busy overlays, destination path validation, and macOS/Windows/Linux builds are functional. Playlist support is planned for a future release.
 
 ---
 
@@ -37,7 +37,11 @@
    * **Windows:** `.msi` or `.exe`
    * **Linux:** `.AppImage` or `.deb`
 2. **macOS Gatekeeper Note:** Alpha builds are ad-hoc signed (not notarized with an Apple Developer ID). On first launch, macOS may block the app—open **System Settings → Privacy & Security** and click **Open Anyway** (or run `xattr -cr /Applications/DownShift.app` in Terminal).
-3. **First-Run Setup:** Open **Settings** in DownShift to download the managed `yt-dlp` and `ffmpeg` binaries, or point to your existing system installations.
+3. **Linux Wayland AppImage Note:** Wayland compositors match window/dock icons from installed `.desktop` entries rather than X11 `_NET_WM_ICON` properties. If running the `.AppImage` directly without installing it via a manager such as **Gear Lever** or **AppImageLauncher**, the window corner/dock may show a generic icon until integrated into your desktop menu.
+4. **First-Run Setup & Auto-Discovery:** On launch, DownShift automatically searches `PATH` and common OS package manager locations (Homebrew/MacPorts on macOS, system/Snap/Linuxbrew paths on Linux, WinGet/Scoop/Chocolatey/standard FFmpeg folders on Windows) for existing `yt-dlp` and `ffmpeg` installations.
+   * If both tools are found, DownShift configures them automatically and is ready immediately.
+   * If either tool is missing, a guided **Setup** modal appears where you can click **Download Missing Tools** for a 1-click managed installation, choose **Choose Manually…** to open Settings, or **Skip for Now**.
+   * You can also switch between **Managed** (with in-app `yt-dlp` updates) and **External** paths—or re-run **Auto-Detect**—anytime in **Settings** (`Cmd/Ctrl+,`).
 
 ## Development
 
@@ -66,7 +70,9 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 * [Technical Specification](docs/technical-specification.md)
 * [v1 Implementation Plan](docs/plans/v1-core.md)
+* [v0.2 Onboarding & UI Refinements](docs/plans/001-v0.2-onboarding-and-ui.md)
 * [v0.3 Usability & Presets Plan](docs/plans/002-v0.3-usability-and-presets.md)
+* [v0.4 UI Polish, Busy States & Path Validation Plan](docs/plans/003-v0.4-ui-polish.md)
 * [Changelog](CHANGELOG.md)
 
 ## License

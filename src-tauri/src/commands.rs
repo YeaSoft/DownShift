@@ -222,6 +222,12 @@ pub async fn open_queue_window(
         .min_inner_size(720.0, 480.0)
         .resizable(true);
 
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder
+            .icon(icon.clone())
+            .map_err(|e| format!("Failed to set queue window icon: {e}"))?;
+    }
+
     if let Some(geom) = saved_geom {
         builder = builder
             .inner_size(geom.width as f64, geom.height as f64)

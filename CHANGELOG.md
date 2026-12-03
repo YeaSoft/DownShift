@@ -5,6 +5,23 @@ All notable changes to `DownShift` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-03
+
+### Added
+* **Startup Binary Check & Cancelable `yt-dlp -J` Busy Overlay:**
+  * Replaced the initial startup error flash with a neutral gray/unknown binary status (`Checking...`) until initial detection finishes.
+  * Parallelized `yt-dlp` and `ffmpeg` binary probes (`std::thread::scope`) and emitted live `binaries:check-progress` step updates.
+  * Added a reusable translucent `BusyOverlay` component with spinner, indeterminate progress bar, and live status message for startup checks and `yt-dlp -J` analysis, while guarding shortcuts and drag-and-drop when busy.
+  * Added `cancel_analyze` support with a **Cancel** button on the analysis overlay to abort running `yt-dlp -J` processes cleanly.
+* **Destination Path Validation & Guardrails:**
+  * Added `validate_output_dir` and `create_output_dir` Tauri commands and enforced output directory validity in `QueueManager::enqueue_job` with unit tests.
+  * Added debounced validation in `DestinationBar` with red border/tint styling, an inline warning icon with descriptive tooltip, and a one-click **Create Folder** button when a path does not exist yet.
+  * Guarded **Add to Queue** (`Cmd/Ctrl+K`/`B`) and **Start** (`Cmd/Ctrl+Enter` when queuing active media) while the destination folder is invalid, keeping **Start** enabled when resuming/starting existing valid pending queue jobs.
+
+### Fixed
+* **Linux Secondary Window Icon:**
+  * Explicitly applied `app.default_window_icon()` when creating the Queue Window so X11 `_NET_WM_ICON` is set on all windows, and documented Linux Wayland AppImage `.desktop` integration in `README.md`.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
