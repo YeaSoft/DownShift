@@ -206,6 +206,13 @@ export interface QueueSnapshot {
   paused: boolean;
 }
 
+export interface OutputDirValidation {
+  valid: boolean;
+  exists: boolean;
+  is_dir: boolean;
+  reason: string | null;
+}
+
 export interface JobProgressEvent {
   id: string;
   progress_percent: number;

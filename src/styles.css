@@ -689,6 +689,57 @@ body,
   min-width: 0;
 }
 
+.dest-folder-input-wrap {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-app);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dest-folder-input-wrap:focus-within {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+}
+
+.dest-folder-input-wrap.dest-folder-input-wrap-invalid {
+  border-color: var(--err);
+  background: rgba(220, 38, 38, 0.08);
+}
+
+[data-theme="dark"] .dest-folder-input-wrap.dest-folder-input-wrap-invalid {
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.dest-folder-input-wrap .dest-folder-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+}
+
+.dest-folder-input-wrap.dest-folder-input-wrap-invalid .dest-folder-input {
+  padding-right: 6px;
+}
+
+.dest-folder-warning-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding-right: 8px;
+  color: var(--err);
+  cursor: help;
+}
+
 .queue-grip {
   display: flex;
   align-items: center;

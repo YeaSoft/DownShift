@@ -25,6 +25,75 @@ const PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(250);
 const PROGRESS_TEMPLATE: &str =
     "download:[downshift] %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.status)s";
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OutputDirValidation {
+    pub valid: bool,
+    pub exists: bool,
+    pub is_dir: bool,
+    pub reason: Option<String>,
+}
+
+/// Validates that a destination folder path is non-empty, exists, and is a directory.
+pub fn validate_output_dir_path(raw: &str) -> OutputDirValidation {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return OutputDirValidation {
+            valid: false,
+            exists: false,
+            is_dir: false,
+            reason: Some("Destination folder is required.".to_string()),
+        };
+    }
+
+    match fs::metadata(Path::new(trimmed)) {
+        Ok(meta) => {
+            if meta.is_dir() {
+                OutputDirValidation {
+                    valid: true,
+                    exists: true,
+                    is_dir: true,
+                    reason: None,
+                }
+            } else {
+                OutputDirValidation {
+                    valid: false,
+                    exists: true,
+                    is_dir: false,
+                    reason: Some("Path is not a directory.".to_string()),
+                }
+            }
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => OutputDirValidation {
+            valid: false,
+            exists: false,
+            is_dir: false,
+            reason: Some("Folder does not exist.".to_string()),
+        },
+        Err(err) => OutputDirValidation {
+            valid: false,
+            exists: false,
+            is_dir: false,
+            reason: Some(format!("Cannot access folder: {err}")),
+        },
+    }
+}
+
+/// Creates a missing destination folder (including parent directories) and re-validates it.
+pub fn create_output_dir_path(raw: &str) -> Result<OutputDirValidation, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Destination folder is required.".to_string());
+    }
+
+    let check = validate_output_dir_path(trimmed);
+    if check.exists && !check.is_dir {
+        return Err("Path exists and is not a directory.".to_string());
+    }
+
+    fs::create_dir_all(trimmed).map_err(|e| format!("Failed to create folder: {e}"))?;
+    Ok(validate_output_dir_path(trimmed))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum JobStatus {
@@ -260,18 +329,34 @@ impl QueueManager {
         config: JobConfig,
         start_immediately: bool,
     ) -> Result<QueueJob, String> {
+        let job = self.enqueue_job_inner(title, thumbnail_url, config, start_immediately)?;
+        let _ = app.emit("queue:updated", &self.snapshot());
+        self.notify.notify_one();
+        Ok(job)
+    }
+
+    pub(crate) fn enqueue_job_inner(
+        &self,
+        title: String,
+        thumbnail_url: Option<String>,
+        config: JobConfig,
+        start_immediately: bool,
+    ) -> Result<QueueJob, String> {
+        let dir_check = validate_output_dir_path(&config.output_dir);
+        if !dir_check.valid {
+            return Err(dir_check
+                .reason
+                .unwrap_or_else(|| "Invalid destination folder.".to_string()));
+        }
+
         let resolved_args = build_yt_dlp_args_checked(&config)?;
         let resolved_command = format_shell_command(&resolved_args);
 
         let safe_name = sanitize_filename(&config.filename);
-        let output_path = if config.output_dir.trim().is_empty() {
-            safe_name
-        } else {
-            PathBuf::from(config.output_dir.trim())
-                .join(safe_name)
-                .to_string_lossy()
-                .into_owned()
-        };
+        let output_path = PathBuf::from(config.output_dir.trim())
+            .join(safe_name)
+            .to_string_lossy()
+            .into_owned();
 
         let job = QueueJob {
             id: Uuid::new_v4().to_string(),
@@ -293,15 +378,15 @@ impl QueueManager {
             logs: Vec::new(),
         };
 
-        {
+        let snap = {
             let mut guard = self.inner.lock().unwrap();
             guard.snapshot.jobs.push(job.clone());
             if start_immediately {
                 guard.snapshot.paused = false;
             }
-        }
-        self.persist_and_emit(app);
-        self.notify.notify_one();
+            guard.snapshot.clone()
+        };
+        let _ = save_queue_to_disk(&self.paths.queue_file, &snap);
         Ok(job)
     }
 
@@ -950,5 +1035,88 @@ mod tests {
 
         // Cannot drag onto running job
         assert!(!reorder_pending_in_vec(&mut jobs, "c", "a"));
+    }
+
+    #[test]
+    fn validates_output_dir_paths() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("downshift-dir-val-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        let file_path = dir.join("not-a-dir.txt");
+        fs::write(&file_path, "hello").unwrap();
+        let missing_dir = dir.join("does-not-exist");
+
+        let empty_res = validate_output_dir_path("   ");
+        assert!(!empty_res.valid);
+        assert!(!empty_res.exists);
+        assert!(!empty_res.is_dir);
+        assert!(empty_res.reason.is_some());
+
+        let missing_res = validate_output_dir_path(missing_dir.to_str().unwrap());
+        assert!(!missing_res.valid);
+        assert!(!missing_res.exists);
+        assert!(!missing_res.is_dir);
+
+        let file_res = validate_output_dir_path(file_path.to_str().unwrap());
+        assert!(!file_res.valid);
+        assert!(file_res.exists);
+        assert!(!file_res.is_dir);
+
+        let valid_res = validate_output_dir_path(dir.to_str().unwrap());
+        assert!(valid_res.valid);
+        assert!(valid_res.exists);
+        assert!(valid_res.is_dir);
+        assert!(valid_res.reason.is_none());
+
+        let created = create_output_dir_path(missing_dir.to_str().unwrap()).unwrap();
+        assert!(created.valid);
+        assert!(created.is_dir);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn enqueue_job_rejects_invalid_output_dir_and_accepts_valid() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!("downshift-enqueue-dir-{nonce}"));
+        let out_dir = base.join("downloads");
+        fs::create_dir_all(&out_dir).unwrap();
+        let file_path = base.join("file.txt");
+        fs::write(&file_path, "x").unwrap();
+
+        let paths = AppPaths::from_base(base.clone());
+        let mgr = QueueManager::new(paths);
+
+        let mut cfg = JobConfig::default();
+        cfg.url = "https://youtu.be/HciQuGyjL9I".to_string();
+        cfg.filename = "Test Video".to_string();
+
+        // Missing directory
+        cfg.output_dir = base.join("missing").to_string_lossy().into_owned();
+        assert!(mgr
+            .enqueue_job_inner("Test".to_string(), None, cfg.clone(), false)
+            .is_err());
+
+        // Path pointing to a file
+        cfg.output_dir = file_path.to_string_lossy().into_owned();
+        assert!(mgr
+            .enqueue_job_inner("Test".to_string(), None, cfg.clone(), false)
+            .is_err());
+
+        // Valid directory
+        cfg.output_dir = out_dir.to_string_lossy().into_owned();
+        let job = mgr
+            .enqueue_job_inner("Test".to_string(), None, cfg, false)
+            .expect("valid output_dir should enqueue");
+        assert_eq!(mgr.snapshot().jobs.len(), 1);
+        assert_eq!(job.status, JobStatus::Pending);
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

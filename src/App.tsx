@@ -28,6 +28,7 @@ import {
   setLastPresetId,
   startQueue,
   stopCurrentJob,
+  validateOutputDir,
 } from "./api";
 import { strings, t } from "./i18n";
 import { AdvancedTab } from "./components/AdvancedTab";
@@ -52,6 +53,7 @@ import {
   type JobConfig,
   type JobProgressEvent,
   type MediaInfo,
+  type OutputDirValidation,
   type Preset,
   type QueueJob,
   type QueueSnapshot,
@@ -106,6 +108,28 @@ export function App() {
   });
   const [presets, setPresets] = useState<Preset[]>([]);
   const [activePresetId, setActivePresetId] = useState<string>("sys-best-quality");
+  const [outputDirValidation, setOutputDirValidation] =
+    useState<OutputDirValidation | null>(null);
+  const validateDirSeqRef = useRef(0);
+
+  const validateOutputDirNow = useCallback(async (dir: string) => {
+    const seq = ++validateDirSeqRef.current;
+    try {
+      const result = await validateOutputDir(dir);
+      if (seq === validateDirSeqRef.current) {
+        setOutputDirValidation(result);
+      }
+    } catch {
+      // Ignore validation errors outside Tauri runtime
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void validateOutputDirNow(jobConfig.output_dir);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [jobConfig.output_dir, validateOutputDirNow]);
 
   const refreshStatuses = useCallback(async () => {
     const next = await getBinaryStatuses();
@@ -242,6 +266,7 @@ export function App() {
           ...prev,
           output_dir: prev.output_dir || loaded.default_output_dir,
         }));
+        void validateOutputDirNow(loaded.default_output_dir);
         applyTheme(loaded.theme);
 
         if (!binStatuses.yt_dlp.available || !binStatuses.ffmpeg.available) {
@@ -375,6 +400,13 @@ export function App() {
   const activeQueueCount = queueSnapshot.jobs.filter(
     (j) => j.status === "pending" || j.status === "running"
   ).length;
+  const outputDirValid = outputDirValidation?.valid ?? true;
+  const outputDirReason =
+    outputDirValidation?.reason ?? strings.destinationBar.invalidFolderDefault;
+  const willStartExistingQueue =
+    activeQueueCount > 0 && (!media || queueSnapshot.paused);
+  const startBlockedByOutputDir =
+    Boolean(media) && !outputDirValid && !willStartExistingQueue;
 
   const handleAddToQueue = async (startImmediately: boolean) => {
     if (!media) return;
@@ -433,10 +465,17 @@ export function App() {
       } else if (key === "v" && !anyModalOpen && !isEditingField && !isBusy && clipboardUrl) {
         e.preventDefault();
         void handleAnalyze(clipboardUrl);
-      } else if ((key === "k" || key === "b") && !anyModalOpen && !isBusy && media) {
+      } else if ((key === "k" || key === "b") && !anyModalOpen && !isBusy && media && outputDirValid) {
         e.preventDefault();
         void handleAddToQueue(false);
-      } else if (e.key === "Enter" && !anyModalOpen && !isBusy && !runningJob && (media || activeQueueCount > 0)) {
+      } else if (
+        e.key === "Enter" &&
+        !anyModalOpen &&
+        !isBusy &&
+        !runningJob &&
+        (media || activeQueueCount > 0) &&
+        !startBlockedByOutputDir
+      ) {
         e.preventDefault();
         void handleStartButton();
       }
@@ -453,6 +492,8 @@ export function App() {
     media,
     runningJob,
     activeQueueCount,
+    outputDirValid,
+    startBlockedByOutputDir,
     handleAnalyze,
   ]);
 
@@ -495,9 +536,20 @@ export function App() {
 
           <button
             className="toolbar-btn"
-            disabled={isBusy || Boolean(runningJob) || (!media && activeQueueCount === 0)}
+            disabled={
+              isBusy ||
+              Boolean(runningJob) ||
+              (!media && activeQueueCount === 0) ||
+              startBlockedByOutputDir
+            }
             onClick={() => void handleStartButton()}
-            title={s.toolbar.startTooltip}
+            title={
+              startBlockedByOutputDir
+                ? t(s.toolbar.startInvalidOutputDirTooltip, {
+                    reason: outputDirReason,
+                  })
+                : s.toolbar.startTooltip
+            }
           >
             <Play size={17} />
             <span>{s.toolbar.start}</span>
@@ -515,9 +567,15 @@ export function App() {
 
           <button
             className="toolbar-btn"
-            disabled={isBusy || !media}
+            disabled={isBusy || !media || !outputDirValid}
             onClick={() => void handleAddToQueue(false)}
-            title={s.toolbar.addToQueueTooltip}
+            title={
+              media && !outputDirValid
+                ? t(s.toolbar.addToQueueInvalidOutputDirTooltip, {
+                    reason: outputDirReason,
+                  })
+                : s.toolbar.addToQueueTooltip
+            }
           >
             <Plus size={17} />
             <span>{s.toolbar.addToQueue}</span>
@@ -727,6 +785,9 @@ export function App() {
           <DestinationBar
             config={jobConfig}
             defaultOutputDir={settings?.default_output_dir ?? ""}
+            outputDirValidation={outputDirValidation}
+            onValidateNow={(dir) => void validateOutputDirNow(dir)}
+            onValidationUpdate={setOutputDirValidation}
             onChange={setJobConfig}
           />
         </main>

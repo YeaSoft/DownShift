@@ -9,6 +9,7 @@ import type {
   JobConfig,
   LatestReleaseInfo,
   MediaInfo,
+  OutputDirValidation,
   Preset,
   PresetConfig,
   QueueJob,
@@ -91,6 +92,14 @@ export async function readClipboardText(): Promise<string> {
 
 export async function getQueueSnapshot(): Promise<QueueSnapshot> {
   return invoke<QueueSnapshot>("get_queue_snapshot");
+}
+
+export async function validateOutputDir(path: string): Promise<OutputDirValidation> {
+  return invoke<OutputDirValidation>("validate_output_dir", { path });
+}
+
+export async function createOutputDir(path: string): Promise<OutputDirValidation> {
+  return invoke<OutputDirValidation>("create_output_dir", { path });
 }
 
 export async function enqueueJob(

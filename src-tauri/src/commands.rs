@@ -5,7 +5,9 @@ use crate::binary_manager::{
 };
 use crate::command_builder::{self, JobConfig};
 use crate::preset_store::{self, Preset, PresetConfig, StreamRules};
-use crate::queue_manager::{QueueJob, QueueManager, QueueSnapshot};
+use crate::queue_manager::{
+    self, OutputDirValidation, QueueJob, QueueManager, QueueSnapshot,
+};
 use crate::settings::{self, AppSettings};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -114,6 +116,16 @@ pub fn read_clipboard_text(app: tauri::AppHandle) -> Result<String, String> {
 #[tauri::command]
 pub fn get_queue_snapshot(queue: State<'_, QueueManager>) -> QueueSnapshot {
     queue.snapshot()
+}
+
+#[tauri::command]
+pub fn validate_output_dir(path: String) -> OutputDirValidation {
+    queue_manager::validate_output_dir_path(&path)
+}
+
+#[tauri::command]
+pub fn create_output_dir(path: String) -> Result<OutputDirValidation, String> {
+    queue_manager::create_output_dir_path(&path)
 }
 
 #[tauri::command]

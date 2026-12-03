@@ -125,6 +125,8 @@ pub fn run() {
             commands::preview_command,
             commands::read_clipboard_text,
             commands::get_queue_snapshot,
+            commands::validate_output_dir,
+            commands::create_output_dir,
             commands::enqueue_job,
             commands::start_queue,
             commands::pause_queue,
