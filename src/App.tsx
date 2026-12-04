@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   AlertCircle,
   CheckCircle2,
@@ -21,6 +22,7 @@ import {
   enqueueJob,
   getBinaryStatuses,
   getQueueSnapshot,
+  getSettings,
   listPresets,
   openQueueWindow,
   previewCommand,
@@ -260,6 +262,24 @@ export function App() {
 
     (async () => {
       try {
+        try {
+          const initial = await getSettings();
+          if (cancelled) return;
+          setSettings(initial);
+          setJobConfig((prev) => ({
+            ...prev,
+            output_dir: prev.output_dir || initial.default_output_dir,
+          }));
+          void validateOutputDirNow(initial.default_output_dir);
+          applyTheme(initial.theme);
+        } catch (err) {
+          console.error("Failed to load initial settings:", err);
+        } finally {
+          void getCurrentWebviewWindow()
+            .show()
+            .catch((err) => console.error("Failed to show main window:", err));
+        }
+
         const { settings: loaded, statuses: binStatuses } = await autoDetectBinaries(false);
         if (cancelled) return;
         setSettings(loaded);
@@ -306,6 +326,17 @@ export function App() {
       void unlistenProgress.then((u) => u());
     };
   }, []);
+
+  useEffect(() => {
+    const theme = settings?.theme ?? "system";
+    if (theme !== "system" || typeof window === "undefined" || !window.matchMedia) {
+      return;
+    }
+    const mql = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyTheme("system");
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [settings?.theme]);
 
   useEffect(() => {
     if (!media) {

@@ -9,7 +9,7 @@
   Built with <strong>Tauri v2</strong> (Rust backend + TypeScript/React frontend).
 </p>
 
-> **Current Version (`v0.4.0`):** Core single-video inspection, multi-audio/subtitle downloading, intelligent stream pre-selection presets, persistent sequential queuing, startup/analysis busy overlays, destination path validation, and macOS/Windows/Linux builds are functional. Playlist support is planned for a future release.
+> **Current Version (`v0.4.1`):** Core single-video inspection, multi-audio/subtitle downloading, intelligent stream pre-selection presets, persistent sequential queuing, startup/analysis busy overlays, destination path validation, and macOS/Windows/Linux builds are functional. Playlist support is planned for a future release.
 
 ---
 

@@ -1,6 +1,6 @@
 [package]
 name = "downshift"
-version = "0.4.0"
+version = "0.4.1"
 description = "A cross-platform HandBrake-inspired GUI wrapper for yt-dlp"
 authors = ["YeaSoft Intl. - Leo Moll"]
 edition = "2021"
