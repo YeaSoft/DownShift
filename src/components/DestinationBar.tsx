@@ -104,6 +104,7 @@ export function DestinationBar({
               onChange={(e) =>
                 onChange((prev) => ({ ...prev, output_dir: e.target.value }))
               }
+              onBlur={() => onValidateNow(config.output_dir)}
             />
             {isInvalid && (
               <span

@@ -711,6 +711,11 @@ body,
   background: rgba(220, 38, 38, 0.08);
 }
 
+.dest-folder-input-wrap.dest-folder-input-wrap-invalid:focus-within {
+  border-color: var(--err);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
+}
+
 [data-theme="dark"] .dest-folder-input-wrap.dest-folder-input-wrap-invalid {
   background: rgba(239, 68, 68, 0.14);
 }

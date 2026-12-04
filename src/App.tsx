@@ -119,8 +119,10 @@ export function App() {
       if (seq === validateDirSeqRef.current) {
         setOutputDirValidation(result);
       }
-    } catch {
-      // Ignore validation errors outside Tauri runtime
+      return result;
+    } catch (err) {
+      console.error("Failed to validate output directory:", err);
+      return null;
     }
   }, []);
 
@@ -410,6 +412,10 @@ export function App() {
 
   const handleAddToQueue = async (startImmediately: boolean) => {
     if (!media) return;
+    const dirCheck = await validateOutputDirNow(jobConfig.output_dir);
+    if (dirCheck && !dirCheck.valid) {
+      return;
+    }
     const displayTitle = jobConfig.filename.trim() || media.title;
     try {
       await enqueueJob(
@@ -419,6 +425,7 @@ export function App() {
         startImmediately
       );
     } catch (err) {
+      void validateOutputDirNow(jobConfig.output_dir);
       setAnalyzeError(err instanceof Error ? err.message : String(err));
       setOpenSourceOpen(true);
     }
