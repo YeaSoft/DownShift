@@ -43,31 +43,9 @@
    * If either tool is missing, a guided **Setup** modal appears where you can click **Download Missing Tools** for a 1-click managed installation, choose **Choose Manually…** to open Settings, or **Skip for Now**.
    * You can also switch between **Managed** (with in-app `yt-dlp` updates) and **External** paths—or re-run **Auto-Detect**—anytime in **Settings** (`Cmd/Ctrl+,`).
 
-## Development
-
-### Prerequisites
-* [Node.js](https://nodejs.org/) (v22+) & `npm`
-* [Rust](https://www.rust-lang.org/tools/install) (stable toolchain)
-* Platform Tauri v2 prerequisites (Xcode Command Line Tools on macOS; WebView2/MSVC on Windows; `libwebkit2gtk-4.1-dev` etc. on Linux — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml))
-
-### Commands
-```zsh
-# Install frontend dependencies
-npm install
-
-# Run in development mode
-npm run tauri dev
-
-# Build release bundle
-npm run tauri build
-
-# Run tests
-npm test
-cargo test --manifest-path src-tauri/Cargo.toml
-```
-
 ## Documentation
 
+* [Development Guide](docs/development.md)
 * [Technical Specification](docs/technical-specification.md)
 * [v1 Implementation Plan](docs/plans/v1-core.md)
 * [v0.2 Onboarding & UI Refinements](docs/plans/001-v0.2-onboarding-and-ui.md)
