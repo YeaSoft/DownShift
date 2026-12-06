@@ -85,6 +85,11 @@ export const en = {
   settingsModal: {
     title: "Settings",
     closeLabel: "Close settings",
+    tabs: {
+      general: "General",
+      binaries: "Binaries",
+      network: "Network & Auth",
+    },
     checking: "Checking...",
     available: "Available",
     notFound: "Not found",
@@ -102,6 +107,9 @@ export const en = {
     browse: "Browse",
     verify: "Verify",
     generalHeading: "General",
+    networkAuthHeading: "Default Network & Authentication",
+    networkAuthHint:
+      "Used for initial URL inspection (yt-dlp -j) and as the default for new jobs unless overridden in Open URL, Network & Auth, or a Preset.",
     defaultOutputFolder: "Default Output Folder",
     choose: "Choose",
     checkUpdatesOnLaunch: "Check for yt-dlp updates on launch",

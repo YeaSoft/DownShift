@@ -1,5 +1,6 @@
 export type BinaryMode = "managed" | "external";
 export type ThemeMode = "system" | "light" | "dark";
+export type CookiesMode = "none" | "browser" | "file";
 
 export interface AppSettings {
   yt_dlp_mode: BinaryMode;
@@ -11,6 +12,10 @@ export interface AppSettings {
   notify_on_queue_complete: boolean;
   theme: ThemeMode;
   last_preset_id: string | null;
+  default_cookies_mode: CookiesMode;
+  default_cookies_browser: string;
+  default_cookies_file: string;
+  default_proxy: string;
 }
 
 export interface BinaryStatus {
@@ -85,7 +90,6 @@ export interface MediaInfo {
 export type MergeOutputFormat = "auto" | "mp4" | "mkv" | "webm";
 export type AudioExtractFormat = "mp3" | "m4a" | "flac" | "opus" | "wav";
 export type SponsorBlockMode = "off" | "mark" | "remove";
-export type CookiesMode = "none" | "browser" | "file";
 export type OverwriteMode = "default" | "skip" | "overwrite";
 
 export interface JobConfig {

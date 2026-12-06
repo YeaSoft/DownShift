@@ -1,7 +1,6 @@
-import { FolderOpen } from "lucide-react";
-import { pickExecutable } from "../api";
 import { strings } from "../i18n";
-import type { CookiesMode, JobConfig } from "../types";
+import type { JobConfig } from "../types";
+import { AuthProxyFields } from "./AuthProxyFields";
 
 interface NetworkTabProps {
   config: JobConfig;
@@ -11,103 +10,22 @@ interface NetworkTabProps {
 export function NetworkTab({ config, onChange }: NetworkTabProps) {
   const s = strings.networkTab;
 
-  const handleBrowseCookies = async () => {
-    const selected = await pickExecutable(config.cookies_file || undefined);
-    if (selected) {
-      onChange((prev) => ({ ...prev, cookies_file: selected }));
-    }
-  };
-
   return (
     <div className="tab-grid">
       <section className="panel-card">
         <h3>{s.authHeading}</h3>
 
-        <div className="radio-row">
-          <label className="radio-option">
-            <input
-              type="radio"
-              name="cookies-mode"
-              checked={config.cookies_mode === "none"}
-              onChange={() =>
-                onChange((prev) => ({ ...prev, cookies_mode: "none" as CookiesMode }))
-              }
-            />
-            <span>{s.cookiesNone}</span>
-          </label>
-          <label className="radio-option">
-            <input
-              type="radio"
-              name="cookies-mode"
-              checked={config.cookies_mode === "browser"}
-              onChange={() =>
-                onChange((prev) => ({ ...prev, cookies_mode: "browser" as CookiesMode }))
-              }
-            />
-            <span>{s.cookiesBrowser}</span>
-          </label>
-          <label className="radio-option">
-            <input
-              type="radio"
-              name="cookies-mode"
-              checked={config.cookies_mode === "file"}
-              onChange={() =>
-                onChange((prev) => ({ ...prev, cookies_mode: "file" as CookiesMode }))
-              }
-            />
-            <span>{s.cookiesFile}</span>
-          </label>
-        </div>
-
-        {config.cookies_mode === "browser" && (
-          <div className="field-group">
-            <label className="field-label" htmlFor="cookies-browser">
-              {s.browserLabel}
-            </label>
-            <select
-              id="cookies-browser"
-              className="text-input"
-              value={config.cookies_browser}
-              onChange={(e) =>
-                onChange((prev) => ({ ...prev, cookies_browser: e.target.value }))
-              }
-            >
-              <option value="chrome">Chrome</option>
-              <option value="firefox">Firefox</option>
-              <option value="safari">Safari</option>
-              <option value="edge">Edge</option>
-              <option value="brave">Brave</option>
-            </select>
-          </div>
-        )}
-
-        {config.cookies_mode === "file" && (
-          <div className="field-group">
-            <label className="field-label" htmlFor="cookies-file">
-              {s.cookiesFileLabel}
-            </label>
-            <div className="path-row">
-              <input
-                id="cookies-file"
-                type="text"
-                className="text-input"
-                value={config.cookies_file}
-                placeholder={s.cookiesFilePlaceholder}
-                onChange={(e) =>
-                  onChange((prev) => ({ ...prev, cookies_file: e.target.value }))
-                }
-              />
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleBrowseCookies}
-              >
-                <FolderOpen size={15} />
-                {s.browse}
-              </button>
-            </div>
-          </div>
-        )}
+        <AuthProxyFields
+          idPrefix="network-tab-"
+          showProxy={false}
+          value={{
+            cookies_mode: config.cookies_mode,
+            cookies_browser: config.cookies_browser,
+            cookies_file: config.cookies_file,
+            proxy: config.proxy,
+          }}
+          onChange={(patch) => onChange((prev) => ({ ...prev, ...patch }))}
+        />
       </section>
 
       <section className="panel-card">

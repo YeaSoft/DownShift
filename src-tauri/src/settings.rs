@@ -1,3 +1,4 @@
+use crate::command_builder::CookiesMode;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -44,6 +45,10 @@ pub struct AppSettings {
     pub theme: ThemeMode,
     pub last_preset_id: Option<String>,
     pub queue_window_geometry: Option<WindowGeometry>,
+    pub default_cookies_mode: CookiesMode,
+    pub default_cookies_browser: String,
+    pub default_cookies_file: String,
+    pub default_proxy: String,
 }
 
 impl Default for AppSettings {
@@ -65,6 +70,10 @@ impl Default for AppSettings {
             theme: ThemeMode::System,
             last_preset_id: None,
             queue_window_geometry: None,
+            default_cookies_mode: CookiesMode::None,
+            default_cookies_browser: "chrome".to_string(),
+            default_cookies_file: String::new(),
+            default_proxy: String::new(),
         }
     }
 }
@@ -128,11 +137,45 @@ mod tests {
                 width: 960,
                 height: 640,
             }),
+            default_cookies_mode: CookiesMode::Browser,
+            default_cookies_browser: "firefox".to_string(),
+            default_cookies_file: "/tmp/cookies.txt".to_string(),
+            default_proxy: "socks5://127.0.0.1:9050".to_string(),
         };
 
         save_settings(&file, &custom).expect("save should succeed");
         let loaded = load_settings(&file).expect("load should succeed");
         assert_eq!(loaded, custom);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn load_legacy_settings_uses_defaults_for_new_fields() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("downshift-legacy-settings-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+
+        fs::write(
+            &file,
+            r#"{
+                "yt_dlp_mode": "managed",
+                "default_output_dir": "/tmp/out",
+                "theme": "dark"
+            }"#,
+        )
+        .unwrap();
+
+        let loaded = load_settings(&file).expect("legacy settings should parse");
+        assert_eq!(loaded.theme, ThemeMode::Dark);
+        assert_eq!(loaded.default_cookies_mode, CookiesMode::None);
+        assert_eq!(loaded.default_cookies_browser, "chrome");
+        assert!(loaded.default_cookies_file.is_empty());
+        assert!(loaded.default_proxy.is_empty());
 
         let _ = fs::remove_dir_all(&dir);
     }

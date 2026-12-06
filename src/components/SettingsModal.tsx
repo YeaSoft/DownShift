@@ -31,6 +31,9 @@ import type {
   ThemeMode,
 } from "../types";
 import { applyTheme } from "../utils/theme";
+import { AuthProxyFields } from "./AuthProxyFields";
+
+type SettingsTabId = "general" | "binaries" | "network";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -50,6 +53,7 @@ export function SettingsModal({
   onStatusesChanged,
 }: SettingsModalProps) {
   const [draft, setDraft] = useState<AppSettings>(initialSettings);
+  const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -216,6 +220,25 @@ export function SettingsModal({
           </button>
         </div>
 
+        <nav className="modal-tabs-bar" aria-label={s.title}>
+          {(
+            [
+              { id: "general", label: s.tabs.general },
+              { id: "binaries", label: s.tabs.binaries },
+              { id: "network", label: s.tabs.network },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`tab-btn ${activeTab === tab.id ? "active" : ""}`}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+
         <div className="modal-body">
           {error && (
             <div className="alert-error">
@@ -224,8 +247,10 @@ export function SettingsModal({
             </div>
           )}
 
-          {/* yt-dlp Section */}
-          <section className="settings-section">
+          {activeTab === "binaries" && (
+            <>
+              {/* yt-dlp Section */}
+              <section className="settings-section">
             <div className="section-header">
               <h3>{s.ytDlpHeading}</h3>
               {renderBinaryBadge(
@@ -375,86 +400,124 @@ export function SettingsModal({
             )}
           </section>
 
-          {/* General Section */}
-          <section className="settings-section">
-            <h3>{s.generalHeading}</h3>
-
-            <div className="field-group">
-              <label className="field-label">{s.defaultOutputFolder}</label>
-              <div className="path-row">
+              <label className="checkbox-row">
                 <input
-                  type="text"
-                  className="text-input"
-                  value={draft.default_output_dir}
+                  type="checkbox"
+                  checked={draft.check_updates_on_launch}
                   onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, default_output_dir: e.target.value }))
+                    setDraft((prev) => ({
+                      ...prev,
+                      check_updates_on_launch: e.target.checked,
+                    }))
                   }
                 />
-                <button className="btn btn-secondary" onClick={handleBrowseOutputDir}>
-                  <FolderOpen size={15} />
-                  {s.choose}
-                </button>
-              </div>
-            </div>
+                <span>{s.checkUpdatesOnLaunch}</span>
+              </label>
+            </>
+          )}
 
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={draft.check_updates_on_launch}
-                onChange={(e) =>
+          {activeTab === "general" && (
+            <section className="settings-section">
+              <h3>{s.generalHeading}</h3>
+
+              <div className="field-group">
+                <label className="field-label">{s.defaultOutputFolder}</label>
+                <div className="path-row">
+                  <input
+                    type="text"
+                    className="text-input"
+                    value={draft.default_output_dir}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, default_output_dir: e.target.value }))
+                    }
+                  />
+                  <button className="btn btn-secondary" onClick={handleBrowseOutputDir}>
+                    <FolderOpen size={15} />
+                    {s.choose}
+                  </button>
+                </div>
+              </div>
+
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={draft.notify_on_queue_complete}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      notify_on_queue_complete: e.target.checked,
+                    }))
+                  }
+                />
+                <span>{s.notifyOnComplete}</span>
+              </label>
+
+              <div className="field-group">
+                <label className="field-label">{s.appearance}</label>
+                <div className="theme-selector">
+                  <button
+                    type="button"
+                    className={`theme-btn ${draft.theme === "system" ? "active" : ""}`}
+                    onClick={() => handleThemeChange("system")}
+                  >
+                    <Monitor size={15} />
+                    {s.themeSystem}
+                  </button>
+                  <button
+                    type="button"
+                    className={`theme-btn ${draft.theme === "light" ? "active" : ""}`}
+                    onClick={() => handleThemeChange("light")}
+                  >
+                    <Sun size={15} />
+                    {s.themeLight}
+                  </button>
+                  <button
+                    type="button"
+                    className={`theme-btn ${draft.theme === "dark" ? "active" : ""}`}
+                    onClick={() => handleThemeChange("dark")}
+                  >
+                    <Moon size={15} />
+                    {s.themeDark}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {activeTab === "network" && (
+            <section className="settings-section">
+              <h3>{s.networkAuthHeading}</h3>
+              <p className="hint-text" style={{ margin: 0 }}>
+                {s.networkAuthHint}
+              </p>
+              <AuthProxyFields
+                idPrefix="settings-"
+                value={{
+                  cookies_mode: draft.default_cookies_mode,
+                  cookies_browser: draft.default_cookies_browser,
+                  cookies_file: draft.default_cookies_file,
+                  proxy: draft.default_proxy,
+                }}
+                onChange={(patch) =>
                   setDraft((prev) => ({
                     ...prev,
-                    check_updates_on_launch: e.target.checked,
+                    ...(patch.cookies_mode !== undefined
+                      ? { default_cookies_mode: patch.cookies_mode }
+                      : {}),
+                    ...(patch.cookies_browser !== undefined
+                      ? { default_cookies_browser: patch.cookies_browser }
+                      : {}),
+                    ...(patch.cookies_file !== undefined
+                      ? { default_cookies_file: patch.cookies_file }
+                      : {}),
+                    ...(patch.proxy !== undefined
+                      ? { default_proxy: patch.proxy }
+                      : {}),
                   }))
                 }
               />
-              <span>{s.checkUpdatesOnLaunch}</span>
-            </label>
-
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={draft.notify_on_queue_complete}
-                onChange={(e) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    notify_on_queue_complete: e.target.checked,
-                  }))
-                }
-              />
-              <span>{s.notifyOnComplete}</span>
-            </label>
-
-            <div className="field-group">
-              <label className="field-label">{s.appearance}</label>
-              <div className="theme-selector">
-                <button
-                  type="button"
-                  className={`theme-btn ${draft.theme === "system" ? "active" : ""}`}
-                  onClick={() => handleThemeChange("system")}
-                >
-                  <Monitor size={15} />
-                  {s.themeSystem}
-                </button>
-                <button
-                  type="button"
-                  className={`theme-btn ${draft.theme === "light" ? "active" : ""}`}
-                  onClick={() => handleThemeChange("light")}
-                >
-                  <Sun size={15} />
-                  {s.themeLight}
-                </button>
-                <button
-                  type="button"
-                  className={`theme-btn ${draft.theme === "dark" ? "active" : ""}`}
-                  onClick={() => handleThemeChange("dark")}
-                >
-                  <Moon size={15} />
-                  {s.themeDark}
-                </button>
-              </div>
-            </div>
-          </section>
+            </section>
+          )}
         </div>
 
         <div className="modal-footer" style={{ justifyContent: "space-between" }}>

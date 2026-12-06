@@ -932,6 +932,19 @@ body,
   font-size: 17px;
 }
 
+.modal-tabs-bar {
+  display: flex;
+  gap: 2px;
+  padding: 6px 18px 0;
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.modal-tabs-bar .tab-btn.active {
+  background: var(--bg-surface);
+}
+
 .modal-body {
   padding: 18px;
   overflow-y: auto;

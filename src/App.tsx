@@ -269,6 +269,10 @@ export function App() {
           setJobConfig((prev) => ({
             ...prev,
             output_dir: prev.output_dir || initial.default_output_dir,
+            cookies_mode: initial.default_cookies_mode,
+            cookies_browser: initial.default_cookies_browser,
+            cookies_file: initial.default_cookies_file,
+            proxy: initial.default_proxy,
           }));
           void validateOutputDirNow(initial.default_output_dir);
           applyTheme(initial.theme);
@@ -876,7 +880,18 @@ export function App() {
           initialSettings={settings}
           statuses={statuses}
           onClose={() => setSettingsOpen(false)}
-          onSettingsSaved={(updated) => setSettings(updated)}
+          onSettingsSaved={(updated) => {
+            setSettings(updated);
+            if (!media) {
+              setJobConfig((prev) => ({
+                ...prev,
+                cookies_mode: updated.default_cookies_mode,
+                cookies_browser: updated.default_cookies_browser,
+                cookies_file: updated.default_cookies_file,
+                proxy: updated.default_proxy,
+              }));
+            }
+          }}
           onStatusesChanged={refreshStatuses}
         />
       )}
