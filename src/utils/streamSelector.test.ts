@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { StreamFormat, StreamRules } from "../types";
-import { friendlyCodecLabel, selectStreamsByRules } from "./streamSelector";
+import {
+  friendlyCodecLabel,
+  selectStreamsByRules,
+  sortAudioFormats,
+} from "./streamSelector";
 
 function makeFormat(overrides: Partial<StreamFormat>): StreamFormat {
   return {
@@ -194,6 +198,65 @@ describe("selectStreamsByRules", () => {
     expect(res.selected_audio_ids).toEqual([
       "VOA-STA-audio_0-Deutsch",
       "VOA-STA-audio_0-Französisch",
+    ]);
+  });
+
+  it("picks highest-bitrate audio deterministically even if a lower-bitrate track has a shorter format_note", () => {
+    const formats: StreamFormat[] = [
+      makeFormat({
+        format_id: "a-low",
+        kind: "audio_only",
+        acodec: "opus",
+        format_note: "low",
+        abr: 64,
+      }),
+      makeFormat({
+        format_id: "a-high",
+        kind: "audio_only",
+        acodec: "opus",
+        format_note: "Default (high quality)",
+        abr: 192,
+      }),
+    ];
+
+    const rules: StreamRules = {
+      mode: "audio_only",
+      max_height: null,
+      preferred_vcodecs: [],
+      preferred_acodecs: ["opus"],
+      preferred_audio_langs: [],
+      select_all_matching_audio: false,
+    };
+
+    const res = selectStreamsByRules(formats, rules);
+    expect(res.selected_audio_ids).toEqual(["a-high"]);
+  });
+});
+
+describe("sortAudioFormats", () => {
+  it("sorts audio streams by bitrate descending, using format_note length as tie-breaker", () => {
+    const unsorted: StreamFormat[] = [
+      makeFormat({ format_id: "low", kind: "audio_only", format_note: "low", abr: 64 }),
+      makeFormat({
+        format_id: "high-long-note",
+        kind: "audio_only",
+        format_note: "English (original)",
+        abr: 192,
+      }),
+      makeFormat({ format_id: "mid", kind: "audio_only", format_note: null, tbr: 128 }),
+      makeFormat({
+        format_id: "high-short-note",
+        kind: "audio_only",
+        format_note: "Default",
+        abr: 192,
+      }),
+    ];
+
+    expect(sortAudioFormats(unsorted).map((f) => f.format_id)).toEqual([
+      "high-short-note",
+      "high-long-note",
+      "mid",
+      "low",
     ]);
   });
 });

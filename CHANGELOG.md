@@ -5,6 +5,22 @@ All notable changes to `DownShift` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-06
+
+### Added
+* **Tabbed Settings & Global Network & Auth Defaults:**
+  * Reorganized `SettingsModal` into **General**, **Binaries**, and **Network & Auth** tabs.
+  * Added global `default_cookies_mode`, `default_cookies_browser`, `default_cookies_file`, and `default_proxy` to `AppSettings` and extracted a shared `AuthProxyFields` component (hiding the macOS-only **Safari** option on Windows and Linux).
+* **Authenticated `yt-dlp -J` Analysis & `Open URL` Overrides:**
+  * Added `AnalyzeOptions` to `analyze_url` with `AppSettings` fallback so **Open URL**, **Paste URL**, and **Drag & Drop** can inspect login-gated or proxied URLs.
+  * Added a collapsible **Network & Auth Options** section to `OpenSourceModal` that pre-fills from Settings and carries resolved auth/proxy settings into `JobConfig`.
+* **Preset Network & Auth Inheritance (`"default"` Mode):**
+  * Added `PresetCookiesMode::Default` and bumped `system_presets.json` to `version: 5` so built-in presets preserve global/per-URL Network & Auth settings unless explicitly overridden.
+
+### Changed
+* **Audio Stream Sorting:**
+  * Updated `sortAudioFormats` to sort audio streams by bitrate descending first (with `format_note` length and `format_id` length as tie-breakers), making the Audio Streams table and general audio pre-selection deterministic.
+
 ## [0.4.1] - 2026-12-04
 
 ### Fixed

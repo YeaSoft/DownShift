@@ -72,10 +72,10 @@ function audioNoteLength(f: StreamFormat): number {
 
 export function sortAudioFormats(formats: StreamFormat[]): StreamFormat[] {
   return [...formats].sort((a, b) => {
-    const noteLenDiff = audioNoteLength(a) - audioNoteLength(b);
-    if (noteLenDiff !== 0) return noteLenDiff;
     const brDiff = (b.abr ?? b.tbr ?? 0) - (a.abr ?? a.tbr ?? 0);
     if (brDiff !== 0) return brDiff;
+    const noteLenDiff = audioNoteLength(a) - audioNoteLength(b);
+    if (noteLenDiff !== 0) return noteLenDiff;
     if (a.language && b.language && a.language === b.language) {
       return a.format_id.length - b.format_id.length;
     }

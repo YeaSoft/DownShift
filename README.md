@@ -9,7 +9,7 @@
   Built with <strong>Tauri v2</strong> (Rust backend + TypeScript/React frontend).
 </p>
 
-> **Current Version (`v0.4.1`):** Core single-video inspection, multi-audio/subtitle downloading, intelligent stream pre-selection presets, persistent sequential queuing, startup/analysis busy overlays, destination path validation, and macOS/Windows/Linux builds are functional. Playlist support is planned for a future release.
+> **Current Version (`v0.5.0`):** Core single-video inspection, multi-audio/subtitle downloading, intelligent stream pre-selection presets, persistent sequential queuing, startup/analysis busy overlays, destination path validation, and macOS/Windows/Linux builds are functional. Playlist support is planned for a future release.
 
 ---
 
@@ -51,6 +51,7 @@
 * [v0.2 Onboarding & UI Refinements](docs/plans/001-v0.2-onboarding-and-ui.md)
 * [v0.3 Usability & Presets Plan](docs/plans/002-v0.3-usability-and-presets.md)
 * [v0.4 UI Polish, Busy States & Path Validation Plan](docs/plans/003-v0.4-ui-polish.md)
+* [v0.5 Analysis Auth/Network Defaults, Tabbed Settings & Audio Sorting Plan](docs/plans/004-v0.5-auth-and-audio-sorting.md)
 * [Changelog](CHANGELOG.md)
 
 ## License

@@ -502,7 +502,7 @@ pub async fn auto_detect_binaries_with_progress(
 
 fn build_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .user_agent("DownShift/0.4.1")
+        .user_agent("DownShift/0.5.0")
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {e}"))
 }
