@@ -1,36 +1,58 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, ClipboardPaste, Loader2, Search, X } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronRight,
+  ClipboardPaste,
+  Loader2,
+  Search,
+  X,
+} from "lucide-react";
 import { readClipboardText } from "../api";
 import { strings } from "../i18n";
+import type { AnalyzeOptions } from "../types";
 import { isValidHttpUrl } from "../utils/format";
+import { AuthProxyFields, type AuthProxyValue } from "./AuthProxyFields";
 
 interface OpenSourceModalProps {
   isOpen: boolean;
   analyzing: boolean;
   error: string | null;
+  defaultAuth: AuthProxyValue;
   onClose: () => void;
-  onAnalyze: (url: string) => Promise<void>;
+  onAnalyze: (url: string, options?: AnalyzeOptions) => Promise<void>;
 }
 
 export function OpenSourceModal({
   isOpen,
   analyzing,
   error,
+  defaultAuth,
   onClose,
   onAnalyze,
 }: OpenSourceModalProps) {
   const [url, setUrl] = useState("");
+  const [authExpanded, setAuthExpanded] = useState(false);
+  const [authOptions, setAuthOptions] = useState<AuthProxyValue>(defaultAuth);
   const inputRef = useRef<HTMLInputElement>(null);
   const s = strings.openUrlModal;
 
   useEffect(() => {
     if (!isOpen) return;
     setUrl("");
+    setAuthExpanded(false);
+    setAuthOptions(defaultAuth);
     const timer = setTimeout(() => inputRef.current?.focus(), 20);
     return () => clearTimeout(timer);
-  }, [isOpen]);
+  }, [isOpen, defaultAuth]);
 
   if (!isOpen) return null;
+
+  const hasCustomAuth =
+    authOptions.cookies_mode !== defaultAuth.cookies_mode ||
+    authOptions.cookies_browser !== defaultAuth.cookies_browser ||
+    authOptions.cookies_file !== defaultAuth.cookies_file ||
+    authOptions.proxy !== defaultAuth.proxy;
 
   const handlePaste = async () => {
     try {
@@ -46,7 +68,12 @@ export function OpenSourceModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim() || analyzing) return;
-    await onAnalyze(url.trim());
+    await onAnalyze(url.trim(), {
+      cookies_mode: authOptions.cookies_mode,
+      cookies_browser: authOptions.cookies_browser,
+      cookies_file: authOptions.cookies_file,
+      proxy: authOptions.proxy,
+    });
   };
 
   return (
@@ -101,6 +128,34 @@ export function OpenSourceModal({
                 </button>
               </div>
               <span className="hint-text">{s.dropTip}</span>
+            </div>
+
+            <div className="field-group">
+              <button
+                type="button"
+                className="collapsible-toggle"
+                onClick={() => setAuthExpanded((prev) => !prev)}
+                aria-expanded={authExpanded}
+              >
+                {authExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                <span>{s.networkAuthToggle}</span>
+                {hasCustomAuth && (
+                  <span className="badge badge-muted">{s.customAuthBadge}</span>
+                )}
+              </button>
+
+              {authExpanded && (
+                <div className="collapsible-body">
+                  <AuthProxyFields
+                    idPrefix="open-url-"
+                    value={authOptions}
+                    disabled={analyzing}
+                    onChange={(patch) =>
+                      setAuthOptions((prev) => ({ ...prev, ...patch }))
+                    }
+                  />
+                </div>
+              )}
             </div>
           </div>
 

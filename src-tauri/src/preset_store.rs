@@ -1,6 +1,6 @@
 use crate::app_paths::AppPaths;
 use crate::command_builder::{
-    AudioExtractFormat, CookiesMode, MergeOutputFormat, OverwriteMode, SponsorBlockMode,
+    AudioExtractFormat, MergeOutputFormat, OverwriteMode, SponsorBlockMode,
 };
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -8,6 +8,17 @@ use std::path::Path;
 use uuid::Uuid;
 
 const BUNDLED_SYSTEM_PRESETS: &str = include_str!("../resources/system_presets.json");
+
+/// Controls whether a preset inherits global/per-URL Network & Auth (`default`) or overrides it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PresetCookiesMode {
+    #[default]
+    Default,
+    None,
+    Browser,
+    File,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -55,7 +66,7 @@ pub struct PresetConfig {
     pub sponsorblock_mode: SponsorBlockMode,
     pub sponsorblock_categories: Vec<String>,
 
-    pub cookies_mode: CookiesMode,
+    pub cookies_mode: PresetCookiesMode,
     pub cookies_browser: String,
     pub cookies_file: String,
     pub proxy: String,
@@ -85,7 +96,7 @@ impl Default for PresetConfig {
             embed_chapters: true,
             sponsorblock_mode: SponsorBlockMode::Off,
             sponsorblock_categories: Vec::new(),
-            cookies_mode: CookiesMode::None,
+            cookies_mode: PresetCookiesMode::Default,
             cookies_browser: "chrome".to_string(),
             cookies_file: String::new(),
             proxy: String::new(),
@@ -416,6 +427,22 @@ mod tests {
         delete_user_preset(&paths, &created.id).unwrap();
         let remaining = load_user_presets(&paths).unwrap();
         assert_eq!(remaining.len(), 1);
+
+        let _ = fs::remove_dir_all(&paths.base_dir);
+    }
+
+    #[test]
+    fn system_presets_use_default_cookies_mode_and_legacy_none_parses() {
+        let paths = temp_paths("default-cookies-mode");
+        ensure_system_presets(&paths).unwrap();
+        let system = load_system_presets(&paths).unwrap();
+        assert!(!system.is_empty());
+        assert!(system
+            .iter()
+            .all(|p| p.config.cookies_mode == PresetCookiesMode::Default));
+
+        let legacy: PresetConfig = serde_json::from_str(r#"{"cookies_mode":"none"}"#).unwrap();
+        assert_eq!(legacy.cookies_mode, PresetCookiesMode::None);
 
         let _ = fs::remove_dir_all(&paths.base_dir);
     }

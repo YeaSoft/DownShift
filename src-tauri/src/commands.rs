@@ -1,4 +1,4 @@
-use crate::analyzer::{self, AnalyzeState, MediaInfo};
+use crate::analyzer::{self, AnalyzeOptions, AnalyzeState, MediaInfo};
 use crate::app_paths::AppPaths;
 use crate::binary_manager::{
     self, AutoDetectResult, BinaryStatus, CombinedBinaryStatuses, LatestReleaseInfo,
@@ -89,8 +89,9 @@ pub async fn analyze_url(
     paths: State<'_, AppPaths>,
     analyze_state: State<'_, AnalyzeState>,
     url: String,
+    options: Option<AnalyzeOptions>,
 ) -> Result<MediaInfo, String> {
-    analyzer::analyze_url_cancelable(&paths, &url, Some(&analyze_state)).await
+    analyzer::analyze_url_cancelable(&paths, &url, options, Some(&analyze_state)).await
 }
 
 #[tauri::command]

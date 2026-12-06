@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "presets": [
     {
       "id": "sys-best-quality",
@@ -23,7 +23,7 @@
         "embed_chapters": true,
         "sponsorblock_mode": "off",
         "sponsorblock_categories": [],
-        "cookies_mode": "none",
+        "cookies_mode": "default",
         "cookies_browser": "chrome",
         "cookies_file": "",
         "proxy": "",
@@ -62,7 +62,7 @@
         "embed_chapters": true,
         "sponsorblock_mode": "off",
         "sponsorblock_categories": [],
-        "cookies_mode": "none",
+        "cookies_mode": "default",
         "cookies_browser": "chrome",
         "cookies_file": "",
         "proxy": "",
@@ -101,7 +101,7 @@
         "embed_chapters": false,
         "sponsorblock_mode": "off",
         "sponsorblock_categories": [],
-        "cookies_mode": "none",
+        "cookies_mode": "default",
         "cookies_browser": "chrome",
         "cookies_file": "",
         "proxy": "",
@@ -140,7 +140,7 @@
         "embed_chapters": true,
         "sponsorblock_mode": "off",
         "sponsorblock_categories": [],
-        "cookies_mode": "none",
+        "cookies_mode": "default",
         "cookies_browser": "chrome",
         "cookies_file": "",
         "proxy": "",

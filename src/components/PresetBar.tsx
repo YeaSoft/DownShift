@@ -37,6 +37,7 @@ export function PresetBar({
   const [presetName, setPresetName] = useState("");
   const [presetCategory, setPresetCategory] = useState("Custom");
   const [updateExisting, setUpdateExisting] = useState(false);
+  const [inheritNetworkAuth, setInheritNetworkAuth] = useState(true);
   const [rules, setRules] = useState<StreamRules>(() => createDefaultStreamRules());
   const [vcodecsText, setVcodecsText] = useState("");
   const [acodecsText, setAcodecsText] = useState("");
@@ -64,10 +65,12 @@ export function PresetBar({
       setPresetName(activePreset.name);
       setPresetCategory(activePreset.category || "Custom");
       setUpdateExisting(true);
+      setInheritNetworkAuth(activePreset.config.cookies_mode === "default");
     } else {
       setPresetName("");
       setPresetCategory("Custom");
       setUpdateExisting(false);
+      setInheritNetworkAuth(true);
     }
     setSaveModalOpen(true);
   };
@@ -90,7 +93,7 @@ export function PresetBar({
       const saved = await saveUserPreset(
         presetName.trim(),
         presetCategory.trim() || "Custom",
-        jobConfigToPresetConfig(jobConfig),
+        jobConfigToPresetConfig(jobConfig, inheritNetworkAuth),
         nextRules,
         updateExisting && activePreset && !activePreset.built_in
           ? activePreset.id
@@ -399,6 +402,15 @@ export function PresetBar({
                     </label>
                   </>
                 )}
+
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={inheritNetworkAuth}
+                    onChange={(e) => setInheritNetworkAuth(e.target.checked)}
+                  />
+                  <span>{s.inheritNetworkAuth}</span>
+                </label>
               </div>
               <div className="modal-footer">
                 <button

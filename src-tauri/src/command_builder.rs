@@ -386,25 +386,13 @@ pub fn build_yt_dlp_args_checked(config: &JobConfig) -> Result<Vec<String>, Stri
     }
 
     // 5. Network & Auth
-    match config.cookies_mode {
-        CookiesMode::None => {}
-        CookiesMode::Browser => {
-            if !config.cookies_browser.trim().is_empty() {
-                args.push("--cookies-from-browser".to_string());
-                args.push(config.cookies_browser.trim().to_string());
-            }
-        }
-        CookiesMode::File => {
-            if !config.cookies_file.trim().is_empty() {
-                args.push("--cookies".to_string());
-                args.push(config.cookies_file.trim().to_string());
-            }
-        }
-    }
-    if !config.proxy.trim().is_empty() {
-        args.push("--proxy".to_string());
-        args.push(config.proxy.trim().to_string());
-    }
+    push_auth_proxy_args(
+        &mut args,
+        config.cookies_mode,
+        &config.cookies_browser,
+        &config.cookies_file,
+        &config.proxy,
+    );
     if !config.limit_rate.trim().is_empty() {
         args.push("--limit-rate".to_string());
         args.push(config.limit_rate.trim().to_string());
@@ -440,6 +428,35 @@ pub fn build_yt_dlp_args_checked(config: &JobConfig) -> Result<Vec<String>, Stri
     }
 
     Ok(args)
+}
+
+/// Appends `--cookies-from-browser`, `--cookies`, and `--proxy` flags to `args`.
+pub fn push_auth_proxy_args(
+    args: &mut Vec<String>,
+    cookies_mode: CookiesMode,
+    cookies_browser: &str,
+    cookies_file: &str,
+    proxy: &str,
+) {
+    match cookies_mode {
+        CookiesMode::None => {}
+        CookiesMode::Browser => {
+            if !cookies_browser.trim().is_empty() {
+                args.push("--cookies-from-browser".to_string());
+                args.push(cookies_browser.trim().to_string());
+            }
+        }
+        CookiesMode::File => {
+            if !cookies_file.trim().is_empty() {
+                args.push("--cookies".to_string());
+                args.push(cookies_file.trim().to_string());
+            }
+        }
+    }
+    if !proxy.trim().is_empty() {
+        args.push("--proxy".to_string());
+        args.push(proxy.trim().to_string());
+    }
 }
 
 /// Convenience wrapper for callers that expect a best-effort argument list.

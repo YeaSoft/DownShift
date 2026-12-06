@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
@@ -49,6 +49,7 @@ import { SubtitlesTab } from "./components/SubtitlesTab";
 import {
   applyPresetToJobConfig,
   createDefaultJobConfig,
+  type AnalyzeOptions,
   type AppSettings,
   type CombinedBinaryStatuses,
   type CommandPreview,
@@ -366,14 +367,29 @@ export function App() {
     };
   }, [media, jobConfig]);
 
+  const defaultAuth = useMemo(
+    () => ({
+      cookies_mode: settings?.default_cookies_mode ?? "none",
+      cookies_browser: settings?.default_cookies_browser ?? "chrome",
+      cookies_file: settings?.default_cookies_file ?? "",
+      proxy: settings?.default_proxy ?? "",
+    }),
+    [
+      settings?.default_cookies_mode,
+      settings?.default_cookies_browser,
+      settings?.default_cookies_file,
+      settings?.default_proxy,
+    ]
+  );
+
   const handleAnalyze = useCallback(
-    async (url: string) => {
+    async (url: string, options?: AnalyzeOptions) => {
       analyzeCancelledRef.current = false;
       setAnalyzing(true);
       setAnalyzeError(null);
       setOpenSourceOpen(false);
       try {
-        const info = await analyzeUrl(url);
+        const info = await analyzeUrl(url, options);
         if (analyzeCancelledRef.current) return;
         setMedia(info);
         const activePreset = presets.find((p) => p.id === activePresetId);
@@ -381,6 +397,10 @@ export function App() {
           info.formats,
           activePreset?.stream_rules
         );
+        const presetOverridesAuth =
+          !options &&
+          activePreset &&
+          activePreset.config.cookies_mode !== "default";
         // Reset source-specific state while preserving general/preset settings
         setJobConfig((prev) => ({
           ...prev,
@@ -389,6 +409,26 @@ export function App() {
           filename: info.suggested_filename,
           ...preselected,
           sub_langs: [],
+          cookies_mode: options
+            ? options.cookies_mode ?? defaultAuth.cookies_mode
+            : presetOverridesAuth && activePreset.config.cookies_mode !== "default"
+              ? activePreset.config.cookies_mode
+              : defaultAuth.cookies_mode,
+          cookies_browser: options
+            ? options.cookies_browser ?? defaultAuth.cookies_browser
+            : presetOverridesAuth
+              ? activePreset.config.cookies_browser
+              : defaultAuth.cookies_browser,
+          cookies_file: options
+            ? options.cookies_file ?? defaultAuth.cookies_file
+            : presetOverridesAuth
+              ? activePreset.config.cookies_file
+              : defaultAuth.cookies_file,
+          proxy: options
+            ? options.proxy ?? defaultAuth.proxy
+            : presetOverridesAuth && activePreset.config.proxy
+              ? activePreset.config.proxy
+              : defaultAuth.proxy,
         }));
         setActiveTab("streams");
       } catch (err) {
@@ -400,7 +440,7 @@ export function App() {
         setAnalyzing(false);
       }
     },
-    [settings, presets, activePresetId]
+    [settings, presets, activePresetId, defaultAuth]
   );
 
   const handleCancelAnalyze = useCallback(() => {
@@ -870,6 +910,7 @@ export function App() {
         isOpen={openSourceOpen}
         analyzing={analyzing}
         error={analyzeError}
+        defaultAuth={defaultAuth}
         onClose={() => setOpenSourceOpen(false)}
         onAnalyze={handleAnalyze}
       />

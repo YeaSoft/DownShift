@@ -1,5 +1,6 @@
 use crate::app_paths::AppPaths;
 use crate::binary_manager::{configure_child_command, managed_yt_dlp_path, resolve_binary_path};
+use crate::command_builder::{push_auth_proxy_args, CookiesMode};
 use crate::settings;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -367,15 +368,53 @@ pub fn parse_yt_dlp_json(raw_json: &str, fallback_url: &str) -> Result<MediaInfo
     })
 }
 
-/// Validates that `url` is an http(s) URL and runs `yt-dlp -j --no-playlist`.
-pub async fn analyze_url(paths: &AppPaths, url: &str) -> Result<MediaInfo, String> {
-    analyze_url_cancelable(paths, url, None).await
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AnalyzeOptions {
+    pub cookies_mode: Option<CookiesMode>,
+    pub cookies_browser: Option<String>,
+    pub cookies_file: Option<String>,
+    pub proxy: Option<String>,
 }
 
-/// Validates that `url` is an http(s) URL and runs `yt-dlp -j --no-playlist` with cancellation support.
+/// Builds `yt-dlp -j` arguments, falling back to global `AppSettings` defaults when omitted.
+pub fn build_analyze_args(
+    url: &str,
+    options: Option<&AnalyzeOptions>,
+    app_settings: &settings::AppSettings,
+) -> Vec<String> {
+    let mut args = vec![
+        "-j".to_string(),
+        "--no-playlist".to_string(),
+        "--no-warnings".to_string(),
+    ];
+    let cookies_mode = options
+        .and_then(|o| o.cookies_mode)
+        .unwrap_or(app_settings.default_cookies_mode);
+    let cookies_browser = options
+        .and_then(|o| o.cookies_browser.as_deref())
+        .unwrap_or(&app_settings.default_cookies_browser);
+    let cookies_file = options
+        .and_then(|o| o.cookies_file.as_deref())
+        .unwrap_or(&app_settings.default_cookies_file);
+    let proxy = options
+        .and_then(|o| o.proxy.as_deref())
+        .unwrap_or(&app_settings.default_proxy);
+    push_auth_proxy_args(&mut args, cookies_mode, cookies_browser, cookies_file, proxy);
+    args.push(url.to_string());
+    args
+}
+
+/// Validates that `url` is an http(s) URL and runs `yt-dlp -j --no-playlist`.
+pub async fn analyze_url(paths: &AppPaths, url: &str) -> Result<MediaInfo, String> {
+    analyze_url_cancelable(paths, url, None, None).await
+}
+
+/// Validates that `url` is an http(s) URL and runs `yt-dlp -j --no-playlist` with optional auth/proxy overrides and cancellation support.
 pub async fn analyze_url_cancelable(
     paths: &AppPaths,
     url: &str,
+    options: Option<AnalyzeOptions>,
     state: Option<&AnalyzeState>,
 ) -> Result<MediaInfo, String> {
     let trimmed = url.trim();
@@ -391,8 +430,9 @@ pub async fn analyze_url_cancelable(
         "yt-dlp",
     );
 
+    let args = build_analyze_args(trimmed, options.as_ref(), &current_settings);
     let mut cmd = Command::new(&yt_dlp_path);
-    cmd.args(["-j", "--no-playlist", "--no-warnings", trimmed]);
+    cmd.args(&args);
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     configure_child_command(&mut cmd);
 
@@ -590,5 +630,41 @@ mod tests {
         assert_eq!(info.formats[0].format_id, "VO-STA-audio_0-Französisch__Original_");
         assert_eq!(info.formats[0].kind, StreamKind::AudioOnly);
         assert_eq!(info.formats[1].kind, StreamKind::VideoOnly);
+    }
+
+    #[test]
+    fn builds_analyze_args_with_settings_fallback_and_overrides() {
+        let mut app_settings = settings::AppSettings::default();
+        app_settings.default_cookies_mode = CookiesMode::Browser;
+        app_settings.default_cookies_browser = "firefox".to_string();
+        app_settings.default_proxy = "socks5://127.0.0.1:9050".to_string();
+
+        let from_defaults = build_analyze_args("https://example.com/v", None, &app_settings);
+        assert_eq!(
+            from_defaults,
+            vec![
+                "-j",
+                "--no-playlist",
+                "--no-warnings",
+                "--cookies-from-browser",
+                "firefox",
+                "--proxy",
+                "socks5://127.0.0.1:9050",
+                "https://example.com/v"
+            ]
+        );
+
+        let override_opts = AnalyzeOptions {
+            cookies_mode: Some(CookiesMode::None),
+            cookies_browser: None,
+            cookies_file: None,
+            proxy: Some(String::new()),
+        };
+        let overridden =
+            build_analyze_args("https://example.com/v", Some(&override_opts), &app_settings);
+        assert_eq!(
+            overridden,
+            vec!["-j", "--no-playlist", "--no-warnings", "https://example.com/v"]
+        );
     }
 }

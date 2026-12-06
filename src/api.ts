@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
+  AnalyzeOptions,
   AppSettings,
   AutoDetectResult,
   BinaryStatus,
@@ -74,8 +75,11 @@ export async function pickExecutable(defaultPath?: string): Promise<string | nul
   return typeof result === "string" ? result : null;
 }
 
-export async function analyzeUrl(url: string): Promise<MediaInfo> {
-  return invoke<MediaInfo>("analyze_url", { url });
+export async function analyzeUrl(
+  url: string,
+  options?: AnalyzeOptions
+): Promise<MediaInfo> {
+  return invoke<MediaInfo>("analyze_url", { url, options: options ?? null });
 }
 
 export async function cancelAnalyze(): Promise<void> {

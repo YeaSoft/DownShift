@@ -79,8 +79,8 @@ Configurable per binary (`yt-dlp` and `ffmpeg`) in **Settings**:
 
 ## 4. Source Analysis (`yt-dlp -j`)
 
-* **Command:** `yt-dlp -j --no-playlist --no-warnings <url>`
-  * If authentication/cookies or proxy are configured in Network & Auth (or a default profile), pass those flags during analysis as well so age-restricted/logged-in URLs resolve properly.
+* **Command:** `yt-dlp -j --no-playlist --no-warnings [auth/proxy flags] <url>`
+  * `AnalyzeOptions` (`--cookies-from-browser`, `--cookies`, `--proxy`) may be supplied per-URL from the **Open URL** dialog; when omitted (e.g., **Paste URL** or **Drag & Drop**), `Analyzer` falls back to the global Network & Auth defaults in `AppSettings`. On analysis completion, the resolved auth/proxy settings populate `JobConfig` so they carry over to the download.
 * **Parsed Fields:**
   * **Metadata:** `id`, `title`, `uploader`, `channel`, `duration`, `upload_date`, `thumbnail`, `webpage_url`, `extractor`.
   * **Formats (`formats[]`):** `format_id`, `ext`, `vcodec`, `acodec`, `resolution` / `width` x `height`, `fps`, `tbr`, `vbr`, `abr`, `filesize` / `filesize_approx`, `format_note`, `language`, `protocol`.
@@ -95,7 +95,7 @@ Configurable per binary (`yt-dlp` and `ffmpeg`) in **Settings**:
 
 ### 5.1 Main Window Layout
 * **Top Toolbar (HandBrake-style):**
-  * **Open URL** (always opens the **Open URL** modal dialog with a URL input, native clipboard Paste button, and **Analyze** trigger)
+  * **Open URL** (always opens the **Open URL** modal dialog with a URL input, native clipboard Paste button, a collapsible **Network & Auth Options** override section pre-filled from Settings defaults, and **Analyze** trigger)
   * **Paste URL** (enabled only when a valid `http(s)://` URL is detected in the clipboard; immediately analyzes it)
   * **Presets** dropdown + Save/Manage preset button
   * **Start** (adds current config & starts immediately if queue is idle; or resumes paused queue)
@@ -169,6 +169,7 @@ A pure, deterministic Rust module (`command_builder.rs`) translates a `JobConfig
 * **Custom User Presets (`presets.json`):**
   * Stored separately in `app_data_dir/presets.json` so updating `system_presets.json` never touches user presets.
   * Users can save current tab configurations (Format/Post-Processing, Subtitles, Metadata & Extras, Network & Auth, Advanced) as a named preset, update, delete, **export** to a `.json` file, or **import** from a `.json` file (assigning fresh IDs / resolving name conflicts cleanly).
+  * **Network & Auth Inheritance (`cookies_mode: "default"`):** Presets support `cookies_mode: "default"` (used by all built-in system presets in `system_presets.json` v5) to preserve the active global Settings / **Open URL** auth & proxy values, or explicit `"none"` / `"browser"` / `"file"` values to override them.
 * **Future-Ready & `stream_rules` Schema (v0.3.0):**
   * Each `Preset` supports a `stream_rules` object for automatic stream pre-selection on URL analysis or preset switch (users can still override checkboxes manually):
     * `mode`: `none` (manual) | `best_video_and_audio` | `audio_only` | `best_combined`
@@ -225,10 +226,16 @@ interface QueueJob {
 
 ---
 
-## 9. Minimal Settings (v1)
+## 9. Settings (Tabbed)
 
-* **yt-dlp Binary:** Managed (with version + Update button) vs. External path.
-* **ffmpeg Binary:** Managed (with version) vs. External path.
-* **Default Output Folder:** Path picker (defaults to OS Downloads folder).
-* **Check for `yt-dlp` updates on launch:** Toggle (default: on).
-* **Appearance:** System / Light / Dark theme.
+* **General Tab:**
+  * **Default Output Folder:** Path picker (defaults to OS Downloads folder).
+  * **Completion Notification:** Toggle desktop notification when a queue finishes (`notify_on_queue_complete`).
+  * **Appearance:** System / Light / Dark theme.
+* **Binaries Tab:**
+  * **yt-dlp Binary:** Managed (with version + Update button) vs. External path.
+  * **ffmpeg Binary:** Managed (with version) vs. External path.
+  * **Auto-Detect:** Re-run `PATH` + OS package manager discovery.
+  * **Check for `yt-dlp` updates on launch:** Toggle (default: on).
+* **Network & Auth Tab:**
+  * **Default Authentication & Cookies:** None / From Browser (`--cookies-from-browser`) / From File (`--cookies`), plus **Default Proxy URL** (`--proxy`), used for `yt-dlp -j` analysis and new jobs unless overridden.

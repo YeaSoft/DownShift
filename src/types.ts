@@ -1,6 +1,14 @@
 export type BinaryMode = "managed" | "external";
 export type ThemeMode = "system" | "light" | "dark";
 export type CookiesMode = "none" | "browser" | "file";
+export type PresetCookiesMode = "default" | CookiesMode;
+
+export interface AnalyzeOptions {
+  cookies_mode?: CookiesMode;
+  cookies_browser?: string;
+  cookies_file?: string;
+  proxy?: string;
+}
 
 export interface AppSettings {
   yt_dlp_mode: BinaryMode;
@@ -277,7 +285,7 @@ export interface PresetConfig {
   sponsorblock_mode: SponsorBlockMode;
   sponsorblock_categories: string[];
 
-  cookies_mode: CookiesMode;
+  cookies_mode: PresetCookiesMode;
   cookies_browser: string;
   cookies_file: string;
   proxy: string;
@@ -296,7 +304,10 @@ export interface Preset {
   stream_rules: StreamRules | null;
 }
 
-export function jobConfigToPresetConfig(job: JobConfig): PresetConfig {
+export function jobConfigToPresetConfig(
+  job: JobConfig,
+  inheritNetworkAuth = false
+): PresetConfig {
   return {
     merge_output_format: job.merge_output_format,
     extract_audio: job.extract_audio,
@@ -315,10 +326,10 @@ export function jobConfigToPresetConfig(job: JobConfig): PresetConfig {
     embed_chapters: job.embed_chapters,
     sponsorblock_mode: job.sponsorblock_mode,
     sponsorblock_categories: [...job.sponsorblock_categories],
-    cookies_mode: job.cookies_mode,
+    cookies_mode: inheritNetworkAuth ? "default" : job.cookies_mode,
     cookies_browser: job.cookies_browser,
     cookies_file: job.cookies_file,
-    proxy: job.proxy,
+    proxy: inheritNetworkAuth ? "" : job.proxy,
     limit_rate: job.limit_rate,
     concurrent_fragments: job.concurrent_fragments,
     extra_args: job.extra_args,
@@ -326,9 +337,15 @@ export function jobConfigToPresetConfig(job: JobConfig): PresetConfig {
 }
 
 export function applyPresetToJobConfig(preset: Preset, current: JobConfig): JobConfig {
+  const { cookies_mode, cookies_browser, cookies_file, proxy, ...rest } = preset.config;
+  const inheritAuth = cookies_mode === "default";
   return {
     ...current,
-    ...preset.config,
+    ...rest,
+    cookies_mode: inheritAuth ? current.cookies_mode : cookies_mode,
+    cookies_browser: inheritAuth ? current.cookies_browser : cookies_browser,
+    cookies_file: inheritAuth ? current.cookies_file : cookies_file,
+    proxy: inheritAuth && !proxy ? current.proxy : proxy,
     sponsorblock_categories: [...preset.config.sponsorblock_categories],
   };
 }
